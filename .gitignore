@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+node_modules/
+.env
+.env.*
+/user_presets/
+/models/
+/input/
+/output/
+/AGENTS.md
+/HANDOFF.md
+/design-previews/

@@ -1,0 +1,18 @@
+[project]
+name = "ts-ideogram-designer"
+version = "1.0.0"
+description = "Fullscreen Ideogram 4.6 studio for ComfyUI with editable layouts, template browsing and masked image editing."
+requires-python = ">=3.10"
+license = { file = "LICENSE.txt" }
+readme = "README.md"
+dependencies = ["numpy", "Pillow", "scipy", "torch"]
+
+[project.urls]
+Repository = "https://github.com/AlexYez/comfyui-ts-ideogram-designer"
+"Bug Tracker" = "https://github.com/AlexYez/comfyui-ts-ideogram-designer/issues"
+
+[tool.comfy]
+PublisherId = "timesaver"
+DisplayName = "TS Ideogram Designer"
+Icon = "https://raw.githubusercontent.com/AlexYez/comfyui-ts-ideogram-designer/main/icon.png"
+requires-comfyui = ">=0.48.0"
