@@ -8,6 +8,8 @@ A fullscreen Ideogram 4.6 studio inside ComfyUI. Generate an image from a prompt
 
 ![Designer in ComfyUI showing a typographic composition made from an orange slice and peel](docs/images/en/designer.webp)
 
+**[PolyForm Noncommercial 1.0.0](LICENSE.txt)** · You may use, modify and redistribute the original TS Ideogram Designer code and assets owned by AlexYez for noncommercial purposes under the license terms. Commercial use, including integration into paid products and services, requires separate permission from AlexYez. Third-party components and models are subject to their own licenses.
+
 ## Installation
 
 1. Run the following command inside `ComfyUI/custom_nodes`, or extract the downloaded ZIP there. The package folder should contain `__init__.py` directly.
@@ -75,4 +77,4 @@ The model processes a crop around the mask with extra context. The generation re
 
 **Generation runs out of GPU memory.** Lower the generation resolution and reference quality. For a local edit, paint a mask around the object.
 
-Version **1.0.0** · Code is available under the [MIT license](LICENSE.txt). Model weights have their own licenses. For a bug report, include the ComfyUI and node versions, the active mode and steps to reproduce in [GitHub Issues](https://github.com/AlexYez/comfyui-ts-ideogram-designer/issues).
+Version **1.0.0** · For a bug report, include the ComfyUI and node versions, the active mode and steps to reproduce in [GitHub Issues](https://github.com/AlexYez/comfyui-ts-ideogram-designer/issues).
