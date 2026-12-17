@@ -3,183 +3,889 @@
   "fonts": [
     {
       "id": "grotesque_black",
-      "name_en": "Grotesque Black (Thumbnail Hero)",
-      "name_ru": "Гротеск чёрный (для превью)",
-      "desc_snippet": "bold grotesque sans-serif, heavy black weight, tight tracking, minimal stroke contrast"
+      "name_en": "Ultra Heavy Grotesque (Thumbnail Hero)",
+      "name_ru": "Сверхжирный гротеск (для превью)",
+      "desc_snippet": "ultra-heavy grotesque sans-serif, extremely thick strokes, tight tracking",
+      "category": "sans"
     },
     {
       "id": "geometric_sans",
       "name_en": "Geometric Sans",
       "name_ru": "Геометрический гротеск",
-      "desc_snippet": "clean geometric sans-serif, uniform stroke width, circles-and-squares letterforms, Bauhaus-inspired proportions"
+      "desc_snippet": "clean geometric sans-serif, uniform stroke width, circles-and-squares letterforms, Bauhaus-inspired proportions",
+      "category": "sans"
     },
     {
       "id": "condensed_bold",
       "name_en": "Condensed Bold (Compact)",
       "name_ru": "Узкий жирный (компактный)",
-      "desc_snippet": "bold condensed sans-serif, narrow proportions, tight letter spacing, maintains legibility despite compression"
+      "desc_snippet": "Ultra-condensed upright sans-serif. Exceptionally tall narrow letters, vertical oval counters, muscular straight stems and close spacing. The silhouette is distinctly taller than it is wide.",
+      "category": "sans"
     },
     {
       "id": "display_poster_sans",
       "name_en": "Display Poster Sans",
       "name_ru": "Постерный дисплейный гротеск",
-      "desc_snippet": "bold display sans-serif with tall proportions, maximum legibility at distance, crisp clean edges, strong contrast strokes"
+      "desc_snippet": "Broad angular poster capitals and lowercase. Athletic wedge cuts slice across stroke ends, flat octagonal curves and wide squared counters, dynamic forward lean. Hard flat ink.",
+      "category": "display"
     },
     {
       "id": "slab_serif_heavy",
       "name_en": "Heavy Slab Serif",
       "name_ru": "Жирный брусковый (слэб)",
-      "desc_snippet": "heavy slab serif with block-like serifs, minimal stroke contrast, sturdy industrial presence, little to no bracketing"
+      "desc_snippet": "heavy slab serif with block-like serifs, minimal stroke contrast, sturdy industrial presence, little to no bracketing",
+      "category": "serif"
     },
     {
       "id": "rounded_friendly",
       "name_en": "Rounded Friendly Sans",
       "name_ru": "Округлый дружелюбный гротеск",
-      "desc_snippet": "bold rounded geometric sans-serif, soft terminals, friendly approachable tone, even stroke weight"
+      "desc_snippet": "Soft fully rounded sans-serif. Every open stroke ends in a conspicuous pill-shaped cap. Plump curved joins, large circular counters and soft lowercase shapes.",
+      "category": "sans"
     },
     {
       "id": "stencil_block",
       "name_en": "Stencil Block",
       "name_ru": "Трафаретный блок",
-      "desc_snippet": "bold stencil block letters, straight strong strokes, military-utilitarian feel, high legibility"
+      "desc_snippet": "bold stencil block letters, straight strong strokes, military-utilitarian feel, high legibility",
+      "category": "display"
     },
     {
       "id": "humanist_sans",
       "name_en": "Humanist Sans",
       "name_ru": "Гуманистический гротеск",
-      "desc_snippet": "clean humanist sans-serif, open counters, calligraphic stroke modulation, warm readable tone"
+      "desc_snippet": "clean humanist sans-serif, open counters, calligraphic stroke modulation, warm readable tone",
+      "category": "sans"
     },
     {
       "id": "retro_70s_round",
       "name_en": "Retro 70s Rounded",
       "name_ru": "Ретро 70-х (округлый)",
-      "desc_snippet": "bold retro 1970s-inspired rounded letterforms, groovy warm aesthetic, inline or shadow effect"
+      "desc_snippet": "bold retro 1970s-inspired rounded letterforms, groovy warm aesthetic, inline or shadow effect",
+      "category": "display"
     },
     {
       "id": "comic_cartoon",
       "name_en": "Comic Cartoon",
       "name_ru": "Комикс / мультяшный",
-      "desc_snippet": "playful rounded comic cartoon lettering, bold outlines, bulbous friendly letterforms, cheerful personality"
+      "desc_snippet": "playful rounded comic cartoon lettering, bold outlines, bulbous friendly letterforms, cheerful personality",
+      "category": "display"
     },
     {
       "id": "mono_techno",
       "name_en": "Monospace Techno",
       "name_ru": "Моноширинный техно",
-      "desc_snippet": "bold fixed-width monospace lettering, grid-like regularity, terminal and code aesthetic, technical appearance"
+      "desc_snippet": "bold fixed-width monospace lettering, grid-like regularity, terminal and code aesthetic, technical appearance",
+      "category": "technical"
     },
     {
       "id": "vintage_serif",
       "name_en": "Vintage Serif",
       "name_ru": "Винтажная антиква",
-      "desc_snippet": "warm vintage serif, low-to-medium stroke contrast, sloped crossbars, classic editorial feel"
+      "desc_snippet": "warm vintage serif, low-to-medium stroke contrast, sloped crossbars, classic editorial feel",
+      "category": "serif"
     },
     {
       "id": "graffiti_urban",
       "name_en": "Graffiti / Urban",
       "name_ru": "Граффити / уличный",
-      "desc_snippet": "bold graffiti street-art lettering, layered fill with outlines, aggressive angles, raw rebellious energy"
+      "desc_snippet": "bold graffiti street-art lettering, layered fill with outlines, aggressive angles, raw rebellious energy",
+      "category": "script"
     },
     {
       "id": "didone_luxury",
       "name_en": "High-Contrast Didone (Luxury)",
       "name_ru": "Контрастная антиква (люкс)",
-      "desc_snippet": "extreme-contrast didone serif, hairline horizontals with heavy verticals, unbracketed serifs, elegant luxury flair"
+      "desc_snippet": "extreme-contrast didone serif, hairline horizontals with heavy verticals, unbracketed serifs, elegant luxury flair",
+      "category": "serif"
     },
     {
       "id": "formal_script",
       "name_en": "Formal Script",
       "name_ru": "Каллиграфический скрипт",
-      "desc_snippet": "thin and refined formal script with elegant flourishes, flowing connected letterforms, sweeping curves"
+      "desc_snippet": "thin and refined formal script with elegant flourishes, flowing connected letterforms, sweeping curves",
+      "category": "script"
     },
     {
       "id": "brush_marker",
       "name_en": "Brush Marker",
       "name_ru": "Кистевой маркер",
-      "desc_snippet": "textured brush marker lettering, rough organic strokes, irregular letterforms, varying stroke width, handmade charm"
+      "desc_snippet": "textured brush marker lettering, rough organic strokes, irregular letterforms, varying stroke width, handmade charm",
+      "category": "script"
     },
     {
       "id": "ice_crystal",
       "name_en": "Ice Crystal",
       "name_ru": "Ледяные буквы",
-      "desc_snippet": "letterforms carved from translucent blue glacial ice, frosted crystalline facets, razor-sharp glassy edges with clinging white frost and tiny hanging icicles"
+      "desc_snippet": "letterforms carved from translucent blue glacial ice, frosted crystalline facets, razor-sharp glassy edges with clinging white frost and tiny hanging icicles",
+      "category": "material"
     },
     {
       "id": "neon_tube",
       "name_en": "Neon Tube",
       "name_ru": "Неоновые трубки",
-      "desc_snippet": "letters bent from glowing neon glass tubes, saturated electric tube light, visible curved glass and faint wiring, soft radiant halo bleeding into the dark"
+      "desc_snippet": "letters bent from glowing neon glass tubes, saturated electric tube light, visible curved glass and faint wiring, soft radiant halo bleeding into the dark",
+      "category": "light"
     },
     {
       "id": "fresh_fruit",
       "name_en": "Fresh Fruit",
       "name_ru": "Сочные фрукты",
-      "desc_snippet": "letters sculpted entirely from fresh ripe fruit and produce, glossy juicy surfaces, crisp green leaves and beaded condensation droplets"
+      "desc_snippet": "letters sculpted entirely from fresh ripe fruit and produce, glossy juicy surfaces, crisp green leaves and beaded condensation droplets",
+      "category": "organic"
     },
     {
       "id": "soft_fur",
       "name_en": "Soft Fur",
       "name_ru": "Пушистый мех",
-      "desc_snippet": "letters made of soft fluffy fur, plush textured strands catching warm light, cozy tactile pile with gently rounded, feathered edges"
+      "desc_snippet": "letters made of soft fluffy fur, plush textured strands catching warm light, cozy tactile pile with gently rounded, feathered edges",
+      "category": "organic"
     },
     {
       "id": "water_splash",
       "name_en": "Water Splash",
       "name_ru": "Брызги воды",
-      "desc_snippet": "letters formed from a dynamic splash of crystal-clear water, swirling fluid ribbons and flung droplets, glossy liquid surface with bright sunlit highlights"
+      "desc_snippet": "letters formed from a dynamic splash of crystal-clear water, swirling fluid ribbons and flung droplets, glossy liquid surface with bright sunlit highlights",
+      "category": "liquid"
     },
     {
       "id": "carved_stone",
       "name_en": "Carved Stone",
       "name_ru": "Резной камень",
-      "desc_snippet": "letters chiselled from rough natural granite, deep carved relief, weathered grey texture with hard fractured edges and scattered grit"
+      "desc_snippet": "letters chiselled from rough natural granite, deep carved relief, weathered grey texture with hard fractured edges and scattered grit",
+      "category": "material"
     },
     {
       "id": "clear_glass",
       "name_en": "Clear Glass",
       "name_ru": "Прозрачное стекло",
-      "desc_snippet": "letters of thick transparent glass, refractive caustics and light bending through the forms, polished bevelled edges and subtle mirror reflections"
+      "desc_snippet": "letters of thick transparent glass, refractive caustics and light bending through the forms, polished bevelled edges and subtle mirror reflections",
+      "category": "material"
     },
     {
       "id": "liquid_chrome",
       "name_en": "Liquid Chrome",
       "name_ru": "Жидкий хром",
-      "desc_snippet": "mirror-polished liquid chrome letters, sharp specular highlights and warped distorted reflections, sleek flowing molten-silver surface"
+      "desc_snippet": "mirror-polished liquid chrome letters, sharp specular highlights and warped distorted reflections, sleek flowing molten-silver surface",
+      "category": "material"
     },
     {
       "id": "molten_gold",
       "name_en": "Molten Gold",
       "name_ru": "Расплавленное золото",
-      "desc_snippet": "letters of gleaming molten gold, luxurious reflective metal with warm specular shine, rich glowing highlights and deep amber lustre"
+      "desc_snippet": "letters of gleaming molten gold, luxurious reflective metal with warm specular shine, rich glowing highlights and deep amber lustre",
+      "category": "material"
     },
     {
       "id": "flames_fire",
       "name_en": "Blazing Fire",
       "name_ru": "Огненные буквы",
-      "desc_snippet": "letters made of blazing fire and glowing embers, dancing orange flames licking upward, drifting smoke wisps and shimmering heat haze"
+      "desc_snippet": "letters made of blazing fire and glowing embers, dancing orange flames licking upward, drifting smoke wisps and shimmering heat haze",
+      "category": "light"
     },
     {
       "id": "balloon_3d",
       "name_en": "Balloon 3D",
       "name_ru": "Воздушные шарики",
-      "desc_snippet": "glossy inflated balloon letters, rounded puffy 3D shapes, soft latex sheen with bright highlights and gently bulging pinched seams"
+      "desc_snippet": "glossy inflated balloon letters, rounded puffy 3D shapes, soft latex sheen with bright highlights and gently bulging pinched seams",
+      "category": "material"
     },
     {
       "id": "lush_floral",
       "name_en": "Lush Floral",
       "name_ru": "Цветочные буквы",
-      "desc_snippet": "letters formed from lush blooming flowers and foliage, layered botanical petals and verdant green leaves with delicate dewy detail"
+      "desc_snippet": "letters formed from lush blooming flowers and foliage, layered botanical petals and verdant green leaves with delicate dewy detail",
+      "category": "organic"
     },
     {
       "id": "carved_wood",
       "name_en": "Carved Wood",
       "name_ru": "Резное дерево",
-      "desc_snippet": "letters carved from natural wood, visible flowing grain, hand-chiselled relief, warm organic texture with soft sanded edges"
+      "desc_snippet": "letters carved from natural wood, visible flowing grain, hand-chiselled relief, warm organic texture with soft sanded edges",
+      "category": "material"
     },
     {
       "id": "dripping_paint",
       "name_en": "Dripping Paint",
       "name_ru": "Стекающая краска",
-      "desc_snippet": "bold letters of thick dripping wet paint, glossy runs and trailing drips, raw street-art energy with vivid saturated pigment"
+      "desc_snippet": "bold letters of thick dripping wet paint, glossy runs and trailing drips, raw street-art energy with vivid saturated pigment",
+      "category": "liquid"
+    },
+    {
+      "id": "wide_sans",
+      "name_en": "Extended sans",
+      "name_ru": "Широкий гротеск",
+      "desc_snippet": "Broad low-slung sans-serif with stretched horizontal counters, square-cut terminals and wide breathing room between letters",
+      "category": "sans"
+    },
+    {
+      "id": "hairline_sans",
+      "name_en": "Hairline sans",
+      "name_ru": "Волосяной гротеск",
+      "desc_snippet": "Extremely thin monoline strokes, airy tracking, circular bowls and crisp undecorated terminals",
+      "category": "sans"
+    },
+    {
+      "id": "old_style",
+      "name_en": "Old-style serif",
+      "name_ru": "Книжная антиква",
+      "desc_snippet": "Old-style book serif with slanted stress, softly bracketed wedge serifs and moderate contrast",
+      "category": "serif"
+    },
+    {
+      "id": "clarendon",
+      "name_en": "Clarendon slab",
+      "name_ru": "Брусковый кларендон",
+      "desc_snippet": "Sturdy upright slab serif with thick bracketed feet, broad counters and weighty curved shoulders",
+      "category": "serif"
+    },
+    {
+      "id": "inscriptional",
+      "name_en": "Inscriptional capitals",
+      "name_ru": "Высеченные капители",
+      "desc_snippet": "Classical inscriptional capitals with flared stems and sharp triangular wedge serifs, generous monumental proportions",
+      "category": "serif"
+    },
+    {
+      "id": "art_deco",
+      "name_en": "Art Deco",
+      "name_ru": "Ар-деко",
+      "desc_snippet": "Tall architectural display lettering, low crossbars, alternating hairline and broad strokes, elegant semicircular arcs",
+      "category": "display"
+    },
+    {
+      "id": "wood_type",
+      "name_en": "Wood type",
+      "name_ru": "Афишная ксилография",
+      "desc_snippet": "Condensed wood-type poster capitals, massive slab feet, uneven ink coverage and tiny distressed nicks",
+      "category": "display"
+    },
+    {
+      "id": "blackletter",
+      "name_en": "Blackletter",
+      "name_ru": "Ломаное готическое письмо",
+      "desc_snippet": "Broad-nib blackletter with broken angular curves, narrow vertical strokes, pointed diamond terminals and compact spacing",
+      "category": "display"
+    },
+    {
+      "id": "inline",
+      "name_en": "Inline display",
+      "name_ru": "Внутренний контур",
+      "desc_snippet": "Heavy display capitals with a fine contrasting inline running continuously inside each thick stroke",
+      "category": "display"
+    },
+    {
+      "id": "monoline_script",
+      "name_en": "Monoline script",
+      "name_ru": "Монолинейная пропись",
+      "desc_snippet": "Flowing connected handwriting, rounded joins, slight rightward tilt and consistent single-line stroke width",
+      "category": "script"
+    },
+    {
+      "id": "chalk",
+      "name_en": "Chalk lettering",
+      "name_ru": "Меловая надпись",
+      "desc_snippet": "Hand-drawn chalk letters with grainy broken edges, visible powder and small variations in stroke pressure",
+      "category": "script"
+    },
+    {
+      "id": "sign_painter",
+      "name_en": "Sign painter",
+      "name_ru": "Вывесочная кисть",
+      "desc_snippet": "Signwriter brush lettering with a lively slant, weighted downstrokes, tapered entries and sweeping terminals",
+      "category": "script"
+    },
+    {
+      "id": "dot_matrix",
+      "name_en": "Dot matrix",
+      "name_ru": "Точечная матрица",
+      "desc_snippet": "Each glyph constructed from evenly spaced isolated circular dots on a strict rectangular grid",
+      "category": "technical"
+    },
+    {
+      "id": "bitmap",
+      "name_en": "Bitmap",
+      "name_ru": "Пиксельный",
+      "desc_snippet": "Low-resolution bitmap letters built from solid square pixel clusters, stair-step diagonals and hard right-angle corners",
+      "category": "technical"
+    },
+    {
+      "id": "ocr_square",
+      "name_en": "Machine-readable",
+      "name_ru": "Машиночитаемый",
+      "desc_snippet": "Monospaced machine-readable glyphs with squared bowls, clipped corners, open counters and uniform engineered strokes",
+      "category": "technical"
+    },
+    {
+      "id": "folded_paper",
+      "name_en": "Folded paper",
+      "name_ru": "Сложенная бумага",
+      "desc_snippet": "Letters built from folded paper ribbons, sharp diagonal creases, distinct angular facets and soft cast shadows",
+      "category": "material"
+    },
+    {
+      "id": "embroidery",
+      "name_en": "Satin stitch",
+      "name_ru": "Вышивка гладью",
+      "desc_snippet": "Letter shapes sewn in dense parallel satin stitches, visible thread direction following curves and tactile raised edges",
+      "category": "material"
+    },
+    {
+      "id": "moss",
+      "name_en": "Living moss",
+      "name_ru": "Живой мох",
+      "desc_snippet": "Thick legible letter silhouettes grown from dense velvety green moss with fine branching tips and softly irregular edges",
+      "category": "organic"
+    },
+    {
+      "id": "ink_trap",
+      "name_en": "Ink-trap grotesk",
+      "name_ru": "Гротеск с ловушками краски",
+      "desc_snippet": "Heavy upright grotesk with conspicuous triangular notches cut into stroke junctions, flat terminals and generous open counters",
+      "category": "sans"
+    },
+    {
+      "id": "typewriter",
+      "name_en": "Ribbon typewriter",
+      "name_ru": "Машинописный",
+      "desc_snippet": "Monospaced typewriter slab serif with small squared feet, subtly uneven ribbon ink and a regular mechanical baseline",
+      "category": "serif"
+    },
+    {
+      "id": "tuscan",
+      "name_en": "Tuscan poster",
+      "name_ru": "Афишная тосканская",
+      "desc_snippet": "Broad vintage circus woodcut capitals and lowercase with bifurcated fishtail serifs, pinched middles and flared stems",
+      "category": "display"
+    },
+    {
+      "id": "speedline",
+      "name_en": "Racing stripes",
+      "name_ru": "Гоночные полосы",
+      "desc_snippet": "Wide forward-slanted racing letters with three narrow horizontal speed cuts through the left half of every thick stroke",
+      "category": "display"
+    },
+    {
+      "id": "dry_brush",
+      "name_en": "Dry brush",
+      "name_ru": "Сухая кисть",
+      "desc_snippet": "Broad dry-brush Cyrillic strokes with bristle gaps through the ink, frayed ends and a strong rising hand-painted rhythm",
+      "category": "script"
+    },
+    {
+      "id": "blueprint",
+      "name_en": "Drafting pen",
+      "name_ru": "Чертёжное перо",
+      "desc_snippet": "Single-line engineering lettering with circular construction arcs, visible fine extension lines and tiny crosshair registration marks",
+      "category": "technical"
+    },
+    {
+      "id": "cross_stitch",
+      "name_en": "Cross-stitch",
+      "name_ru": "Вышивка крестом",
+      "desc_snippet": "Letterforms built on a woven grid from separate diagonal X-shaped thread stitches, visible tiny fabric gaps between crosses",
+      "category": "organic"
+    },
+    {
+      "id": "cutout",
+      "name_en": "Paper collage",
+      "name_ru": "Бумажный коллаж",
+      "desc_snippet": "Hand-cut editorial collage letters, each glyph a different angular silhouette with scissor-cut corners and slightly irregular baseline",
+      "category": "display"
+    },
+    {
+      "id": "marquee",
+      "name_en": "Marquee bulbs",
+      "name_ru": "Ламповая вывеска",
+      "desc_snippet": "Thick three-dimensional theatre marquee letters with a raised metal rim and one orderly row of glowing round bulbs inside each stroke",
+      "category": "light"
+    },
+    {
+      "id": "double_neon",
+      "name_en": "Double neon",
+      "name_ru": "Двухконтурный неон",
+      "desc_snippet": "Two parallel bent glass tubes tracing the outside and inside of each letter, rose and cyan light with a visible gap between tubes",
+      "category": "light"
+    },
+    {
+      "id": "neon_script",
+      "name_en": "Bent-glass script",
+      "name_ru": "Вывеска из гнутого стекла",
+      "desc_snippet": "One continuous warm coral neon tube bent into connected cursive letters, small dark breaks at tight turns, gentle reflected light on charcoal",
+      "category": "light"
+    },
+    {
+      "id": "edge_lit",
+      "name_en": "Edge-lit acrylic",
+      "name_ru": "Торцевой акрил",
+      "desc_snippet": "Thick clear laser-cut acrylic letter faces with luminous turquoise edges, engraved hairlines and a subtle edge glow",
+      "category": "light"
+    },
+    {
+      "id": "flipboard",
+      "name_en": "Split-flap board",
+      "name_ru": "Табло аэропорта",
+      "desc_snippet": "Cream mechanical glyphs on separate black flip tiles, one thin horizontal hinge through the middle of every glyph, evenly spaced",
+      "category": "technical"
+    },
+    {
+      "id": "phosphor",
+      "name_en": "Green phosphor",
+      "name_ru": "Зелёный люминофор",
+      "desc_snippet": "Rounded green phosphor strokes on nearly black glass, close horizontal scanlines, light afterglow, readable open counters",
+      "category": "light"
+    },
+    {
+      "id": "seven_seg",
+      "name_en": "Segment display",
+      "name_ru": "Сегментный дисплей",
+      "desc_snippet": "Angular Cyrillic letterforms assembled from straight amber display segments with clipped ends and tiny dark gaps at junctions",
+      "category": "technical"
+    },
+    {
+      "id": "pcb",
+      "name_en": "Circuit traces",
+      "name_ru": "Печатные дорожки",
+      "desc_snippet": "Letter strokes made of nested copper circuit traces, forty-five-degree turns and a few small circular solder terminals",
+      "category": "technical"
+    },
+    {
+      "id": "oil_slick",
+      "name_en": "Oil film",
+      "name_ru": "Бензиновая плёнка",
+      "desc_snippet": "Glossy viscous puddles of black oil form thick rounded letters on wet slate. Wide swirling bands of fluorescent magenta, teal and electric violet interference color cover the surface of each stroke; soft liquid menisci along all edges",
+      "category": "liquid"
+    },
+    {
+      "id": "honey",
+      "name_en": "Amber honey",
+      "name_ru": "Янтарный мёд",
+      "desc_snippet": "Slow viscous honey letters with rounded meniscus edges, transparent amber cores and one or two suspended droplets",
+      "category": "liquid"
+    },
+    {
+      "id": "milk",
+      "name_en": "Milk splash",
+      "name_ru": "Молочный всплеск",
+      "desc_snippet": "Broad ivory strokes formed from opaque moving milk, small splash crowns at terminals and smooth legible bowls",
+      "category": "liquid"
+    },
+    {
+      "id": "pool_water",
+      "name_en": "Pool caustics",
+      "name_ru": "Свет в воде",
+      "desc_snippet": "Clear aqua letter-shaped pools, bright moving caustic patterns inside the strokes and a clean waterline tracing the edges",
+      "category": "liquid"
+    },
+    {
+      "id": "ink_water",
+      "name_en": "Ink in water",
+      "name_ru": "Чернила в воде",
+      "desc_snippet": "Suspended cobalt ink clouds form readable letter shapes underwater, photographed close up. Billowing pigment inside each thick stroke, trailing fine branching wisps, translucent turquoise water visible through counters",
+      "category": "liquid"
+    },
+    {
+      "id": "lava",
+      "name_en": "Lava crust",
+      "name_ru": "Лавовая кора",
+      "desc_snippet": "Heavy letterforms with a cooled black basalt crust, glowing orange fissures revealing molten rock along the stroke interiors",
+      "category": "light"
+    },
+    {
+      "id": "embers",
+      "name_en": "Glowing embers",
+      "name_ru": "Тлеющие угли",
+      "desc_snippet": "Bold letters made from glowing charcoal, a fine ash crust broken by dim crimson embers, smouldering edges",
+      "category": "light"
+    },
+    {
+      "id": "flame_ribbon",
+      "name_en": "Ribbon flame",
+      "name_ru": "Лента пламени",
+      "desc_snippet": "Every stroke is a free-burning gas flame photographed against deep charcoal: bright white-hot cores, translucent blue flame ribbons with orange tips, flickering tongues rising from the letter contours; no solid sign underneath",
+      "category": "light"
+    },
+    {
+      "id": "smoke",
+      "name_en": "Smoke silk",
+      "name_ru": "Дымчатый шёлк",
+      "desc_snippet": "Volumetric silver smoke forms the complete word in midair against black. Thick rolling vapor plumes curl into the strokes and break into wisps at their ends. Light passes through the thin edges of each readable glyph",
+      "category": "organic"
+    },
+    {
+      "id": "feather",
+      "name_en": "Feather lettering",
+      "name_ru": "Перьевые бородки",
+      "desc_snippet": "Distinct overlapping feather vanes following each stroke, fine barbs and a visible central quill at the long stems",
+      "category": "organic"
+    },
+    {
+      "id": "petals",
+      "name_en": "Peony petals",
+      "name_ru": "Лепестки пиона",
+      "desc_snippet": "Dense overlapping peony petals arranged within precise rounded letter silhouettes, deep pink shadows and delicate curled edges",
+      "category": "organic"
+    },
+    {
+      "id": "roots",
+      "name_en": "Braided roots",
+      "name_ru": "Переплетённые корни",
+      "desc_snippet": "Braided woody roots following each stroke, thin subordinate rootlets around a strong legible silhouette",
+      "category": "organic"
+    },
+    {
+      "id": "coral",
+      "name_en": "Coral branches",
+      "name_ru": "Ветви коралла",
+      "desc_snippet": "Vermilion branching coral arranged into sturdy letterforms with porous surfaces and forked terminal tips",
+      "category": "organic"
+    },
+    {
+      "id": "lichen",
+      "name_en": "Lichen map",
+      "name_ru": "Картография лишайника",
+      "desc_snippet": "Topographic patches of pale mint and ochre lichen filling clean cut letter silhouettes on dark stone",
+      "category": "organic"
+    },
+    {
+      "id": "sand",
+      "name_en": "Sand relief",
+      "name_ru": "Рельеф на песке",
+      "desc_snippet": "Deep letters carved into fine pale sand, granular slopes with one hard lit edge and a continuous shadow",
+      "category": "organic"
+    },
+    {
+      "id": "snow",
+      "name_en": "Fresh snow",
+      "name_ru": "Свежий снег",
+      "desc_snippet": "Raised soft snow letters with powdery rims, crisp blue cast shadows and finely sparkling ice grains",
+      "category": "organic"
+    },
+    {
+      "id": "wheat",
+      "name_en": "Wheat ears",
+      "name_ru": "Пшеничные колосья",
+      "desc_snippet": "Golden wheat heads laid along the strokes with short awns and woven stems, open clear letter counters",
+      "category": "organic"
+    },
+    {
+      "id": "porcelain",
+      "name_en": "Cobalt porcelain",
+      "name_ru": "Кобальтовый фарфор",
+      "desc_snippet": "Glazed ivory ceramic letters decorated with fine cobalt botanical brushwork and subtle kiln crackle",
+      "category": "material"
+    },
+    {
+      "id": "cloisonne",
+      "name_en": "Cloisonné enamel",
+      "name_ru": "Перегородчатая эмаль",
+      "desc_snippet": "Jewel-toned enamel letter faces divided into polished cells by delicate raised gold wires",
+      "category": "material"
+    },
+    {
+      "id": "glass_tiles",
+      "name_en": "Glass mosaic",
+      "name_ru": "Стеклянная мозаика",
+      "desc_snippet": "Small irregular translucent glass tesserae laid inside letter outlines with contrasting thin grout channels",
+      "category": "material"
+    },
+    {
+      "id": "stained_glass",
+      "name_en": "Stained glass",
+      "name_ru": "Витраж",
+      "desc_snippet": "Translucent colored glass facets joined by bold dark lead seams, light passing through each letter",
+      "category": "material"
+    },
+    {
+      "id": "hammered",
+      "name_en": "Hammered copper",
+      "name_ru": "Чеканная медь",
+      "desc_snippet": "Warm copper letters with overlapping hammered dimples, bevelled edges and directional highlights",
+      "category": "material"
+    },
+    {
+      "id": "foil",
+      "name_en": "Hot foil stamp",
+      "name_ru": "Тиснение фольгой",
+      "desc_snippet": "Precise flat letterpress impressions filled with reflective champagne foil, slight deboss on uncoated paper",
+      "category": "material"
+    },
+    {
+      "id": "denim",
+      "name_en": "Denim appliqué",
+      "name_ru": "Джинсовая аппликация",
+      "desc_snippet": "Indigo denim letters with frayed pale edges, visible diagonal twill and golden topstitching",
+      "category": "material"
+    },
+    {
+      "id": "felt",
+      "name_en": "Layered felt",
+      "name_ru": "Слоёный фетр",
+      "desc_snippet": "Three stacked sheets of contrasting colored felt cut into rounded letterforms, visible soft fibers and cut edges",
+      "category": "material"
+    },
+    {
+      "id": "wire",
+      "name_en": "Bent wire",
+      "name_ru": "Проволочный контур",
+      "desc_snippet": "A single slender polished wire outlining each hollow letter, subtle solder joins and offset cast shadows",
+      "category": "material"
+    },
+    {
+      "id": "inflatable",
+      "name_en": "Foil inflatables",
+      "name_ru": "Надувная фольга",
+      "desc_snippet": "Puffed metallic foil lettering with crimped perimeter seams, wrinkled corners and broad champagne reflections",
+      "category": "material"
+    },
+    {
+      "id": "risograph",
+      "name_en": "Two-pass risograph",
+      "name_ru": "Ризограф в два прогона",
+      "desc_snippet": "Printed chunky letters with grainy coral and ultramarine spot inks, slight registration offset and visible overlap",
+      "category": "display"
+    },
+    {
+      "id": "halftone",
+      "name_en": "Screen halftone",
+      "name_ru": "Растровая печать",
+      "desc_snippet": "Bold letter silhouettes fading into regular halftone dots across their width, vintage screen-printed edges",
+      "category": "display"
+    },
+    {
+      "id": "linocut",
+      "name_en": "Linocut",
+      "name_ru": "Линогравюра",
+      "desc_snippet": "Hand-carved block lettering with irregular chisel nicks and parallel gouge marks in the solid inked strokes",
+      "category": "display"
+    },
+    {
+      "id": "shadow_sign",
+      "name_en": "Signwriter shadow",
+      "name_ru": "Тень вывески",
+      "desc_snippet": "Solid compact sign lettering with a long flat diagonal shadow, precise parallel edges and two contrasting sign paints",
+      "category": "display"
+    },
+    {
+      "id": "circus",
+      "name_en": "Circus chromatic",
+      "name_ru": "Цирковая афиша",
+      "desc_snippet": "Tall decorative poster letters with scalloped Tuscan serifs, inset diamond ornaments and a separate offset color layer",
+      "category": "display"
+    },
+    {
+      "id": "op_art",
+      "name_en": "Optical stripes",
+      "name_ru": "Оптические полосы",
+      "desc_snippet": "Closely spaced parallel black and white stripes bend around bold letter silhouettes, strong optical rhythm, open counters",
+      "category": "display"
+    },
+    {
+      "id": "bauhaus",
+      "name_en": "Bauhaus modules",
+      "name_ru": "Модульный Баухаус",
+      "desc_snippet": "Geometric letters constructed from solid circles, rectangles and quarter-discs with clean planar cuts",
+      "category": "display"
+    },
+    {
+      "id": "ribbon_fold",
+      "name_en": "Poster ribbon",
+      "name_ru": "Лента плаката",
+      "desc_snippet": "One broad two-color ribbon folds sharply at joints to form each glyph, reverse face visible on diagonal strokes",
+      "category": "display"
+    },
+    {
+      "id": "ultra_wide",
+      "name_en": "Ultra-extended sans",
+      "name_ru": "Сверхширокий гротеск",
+      "desc_snippet": "Extremely wide low-profile sans letters, generous horizontal counters and squared rounded corners, constant stroke width",
+      "category": "sans"
+    },
+    {
+      "id": "soft_square",
+      "name_en": "Soft square sans",
+      "name_ru": "Мягкий квадрат",
+      "desc_snippet": "Monoline square sans with gently rounded exterior corners, rectangular apertures and compact letter spacing",
+      "category": "sans"
+    },
+    {
+      "id": "flared_sans",
+      "name_en": "Flared sans",
+      "name_ru": "Клиновидный гротеск",
+      "desc_snippet": "Subtle classical flares at stroke ends without full serifs, tapered joins and open humanist proportions",
+      "category": "sans"
+    },
+    {
+      "id": "oblique",
+      "name_en": "Dynamic oblique",
+      "name_ru": "Динамический курсив",
+      "desc_snippet": "Strongly forward-sloping sans lettering with sliced vertical terminals and long open horizontal counters",
+      "category": "sans"
+    },
+    {
+      "id": "fat_face",
+      "name_en": "Fat face",
+      "name_ru": "Афишная антиква",
+      "desc_snippet": "Extremely thick vertical stems contrasting with fine horizontal hairlines and flat unbracketed serifs in round display letters",
+      "category": "serif"
+    },
+    {
+      "id": "reverse",
+      "name_en": "Reverse contrast",
+      "name_ru": "Обратный контраст",
+      "desc_snippet": "Unusually heavy horizontal strokes and very thin verticals, broad western slab serifs, unmistakable reverse contrast",
+      "category": "serif"
+    },
+    {
+      "id": "wedge",
+      "name_en": "Wedge serif",
+      "name_ru": "Клиновидная антиква",
+      "desc_snippet": "Triangular wedge-shaped serifs, tapering stems and sharply engraved angular terminals with classical proportions",
+      "category": "serif"
+    },
+    {
+      "id": "egyptian",
+      "name_en": "Egyptian slab",
+      "name_ru": "Египетский брусковый",
+      "desc_snippet": "Heavy Egyptian slab-serif printing type: thick square horizontal feet extend from the bases of vertical stems, with matching squared head serifs. Uniform solid ink fill, large circular counters and sturdy upright book-poster proportions.",
+      "category": "serif"
+    },
+    {
+      "id": "broad_nib",
+      "name_en": "Broad nib",
+      "name_ru": "Широкое перо",
+      "desc_snippet": "Broad-edged calligraphy with a consistent thirty-degree pen angle, thick sweeping downstrokes and crisp diagonal entry cuts",
+      "category": "script"
+    },
+    {
+      "id": "pencil",
+      "name_en": "Graphite pencil",
+      "name_ru": "Графитный карандаш",
+      "desc_snippet": "Casual upright handwritten letters with fine graphite hatching, pressure variation and subtle construction strokes",
+      "category": "script"
+    },
+    {
+      "id": "ruling_pen",
+      "name_en": "Ruling pen",
+      "name_ru": "Плакатное перо",
+      "desc_snippet": "Expressive solid-stroke Cyrillic calligraphy from a broad ruling pen. Dramatic broad and hairline stroke transitions, sharply cut entry strokes, a clean tapered finish to the final letter.",
+      "category": "script"
+    },
+    {
+      "id": "ribbon_script",
+      "name_en": "Satin calligraphy",
+      "name_ru": "Атласная каллиграфия",
+      "desc_snippet": "Fluid connected script shaped from a twisting satin ribbon, lighter front face and dark narrow folds along hairlines",
+      "category": "script"
+    },
+    {
+      "id": "isometric",
+      "name_en": "Isometric grid",
+      "name_ru": "Изометрическая сетка",
+      "desc_snippet": "Angular letters drawn as precise isometric bars with three planar faces, aligned to a thirty-degree engineering grid",
+      "category": "technical"
+    },
+    {
+      "id": "perforation",
+      "name_en": "Punched tape",
+      "name_ru": "Перфолента",
+      "desc_snippet": "Letterforms punched as orderly circular holes through a dark paper strip, light shining through the holes",
+      "category": "technical"
+    },
+    {
+      "id": "salt",
+      "name_en": "Salt crystals",
+      "name_ru": "Кристаллы соли",
+      "desc_snippet": "Letter shapes encrusted in small translucent cubic salt crystals, sharp facets catching pale light with clear readable outlines",
+      "category": "organic"
+    },
+    {
+      "id": "plate_live",
+      "name_en": "On air",
+      "name_ru": "Прямой эфир",
+      "desc_snippet": "Tightly set heavy condensed broadcast grotesk, upright stems, squared shoulders, compact counters and clean sharp terminals",
+      "category": "backed",
+      "backing": {
+        "color": "#FFFFFF",
+        "plate_color": "#BB1636"
+      }
+    },
+    {
+      "id": "plate_highlight",
+      "name_en": "Yellow highlighter",
+      "name_ru": "Жёлтый маркер",
+      "desc_snippet": "Chunky editorial sans with slightly uneven hand-cut edges, broad open counters and emphatic bold strokes",
+      "category": "backed",
+      "backing": {
+        "color": "#17181B",
+        "plate_color": "#FFE145"
+      }
+    },
+    {
+      "id": "plate_sport",
+      "name_en": "Sports replay",
+      "name_ru": "Спортивный таймкод",
+      "desc_snippet": "Forward-leaning athletic display lettering, wide engineered glyphs with angled terminals and small speed notches",
+      "category": "backed",
+      "backing": {
+        "color": "#152032",
+        "plate_color": "#B7F451"
+      }
+    },
+    {
+      "id": "plate_editorial",
+      "name_en": "Editorial inset",
+      "name_ru": "Журнальная врезка",
+      "desc_snippet": "Elegant high-contrast editorial serif with delicate unbracketed hairlines, broad vertical stems and spacious counters",
+      "category": "backed",
+      "backing": {
+        "color": "#F9EFDA",
+        "plate_color": "#3C2338"
+      }
+    },
+    {
+      "id": "plate_caption",
+      "name_en": "Cinema captions",
+      "name_ru": "Кинематографические титры",
+      "desc_snippet": "Compact medium-weight humanist sans, generous apertures and exceptionally clear lowercase forms for cinematic captions",
+      "category": "backed",
+      "backing": {
+        "color": "#F8F3DE",
+        "plate_color": "#242629"
+      }
+    },
+    {
+      "id": "plate_sticker",
+      "name_en": "Pop sticker",
+      "name_ru": "Поп-стикер",
+      "desc_snippet": "Playful chunky rounded lettering with softly pinched joins, gently bouncing baseline and friendly plump counters",
+      "category": "backed",
+      "backing": {
+        "color": "#44164C",
+        "plate_color": "#FFADCD"
+      }
+    },
+    {
+      "id": "plate_tape",
+      "name_en": "Paper label",
+      "name_ru": "Бумажная этикетка",
+      "desc_snippet": "Monospaced typewriter slab serif with subtle uneven ink impressions, crisp circular bowls and generous character spacing",
+      "category": "backed",
+      "backing": {
+        "color": "#322B24",
+        "plate_color": "#EBDDB6"
+      }
+    },
+    {
+      "id": "plate_tech",
+      "name_en": "Tech review",
+      "name_ru": "Технообзор",
+      "desc_snippet": "Squared monoline technical lettering with short clipped corners, horizontal cut-ins and compact geometric counters",
+      "category": "backed",
+      "backing": {
+        "color": "#E3F8FF",
+        "plate_color": "#244CC6"
+      }
     }
   ]
 }

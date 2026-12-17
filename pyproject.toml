@@ -1,6 +1,6 @@
 [project]
 name = "ts-ideogram-designer"
-version = "1.0.0"
+version = "1.1.0"
 authors = [{ name = "AlexYez" }]
 description = "Fullscreen Ideogram 4.6 studio for ComfyUI with editable layouts, template browsing and masked image editing."
 requires-python = ">=3.10"

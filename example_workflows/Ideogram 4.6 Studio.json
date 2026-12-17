@@ -1,8 +1,8 @@
 {
   "id": "c29d25fd-319d-44a8-b826-674e956ba845",
   "revision": 0,
-  "last_node_id": 5,
-  "last_link_id": 6,
+  "last_node_id": 6,
+  "last_link_id": 8,
   "nodes": [
     {
       "id": 1,
@@ -48,7 +48,8 @@
           "type": "MODEL",
           "links": [
             1,
-            3
+            3,
+            7
           ]
         }
       ],
@@ -272,11 +273,11 @@
         300
       ],
       "flags": {},
-      "order": 4,
+      "order": 5,
       "mode": 0,
       "properties": {
         "Node name for S&R": "TS_IdeogramDesignerStandalone",
-        "design_json": "{\"version\": 2, \"aspect_ratio\": \"1x1\", \"megapixels\": 1, \"blocks\": [], \"studio\": {\"preview\": true}}",
+        "design_json": "{\"version\": 2, \"aspect_ratio\": \"1x1\", \"megapixels\": 1, \"blocks\": [], \"studio\": {\"quality\": \"fast\"}}",
         "mode": "prompt",
         "auto_prompt": "An orange book on a turquoise background."
       },
@@ -315,6 +316,13 @@
           "shape": 7,
           "type": "VAE",
           "link": 6
+        },
+        {
+          "localized_name": "fast_model",
+          "name": "fast_model",
+          "shape": 7,
+          "type": "MODEL",
+          "link": 8
         }
       ],
       "outputs": [
@@ -349,6 +357,61 @@
       "widgets_values_named": {
         "ts_ideogram_studio_node": ""
       }
+    },
+    {
+      "id": 6,
+      "type": "LoraLoaderModelOnly",
+      "pos": [
+        370,
+        355
+      ],
+      "size": [
+        350,
+        100
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "title": "Fast · DMD2",
+      "properties": {
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 7
+        },
+        {
+          "name": "lora_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "lora_name"
+          },
+          "link": null
+        },
+        {
+          "name": "strength_model",
+          "type": "FLOAT",
+          "widget": {
+            "name": "strength_model"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            8
+          ]
+        }
+      ],
+      "widgets_values": [
+        "ideogram\\ideogram_4.6_linoyts_DMD2_2steps_ComfyUI.safetensors",
+        1
+      ]
     }
   ],
   "links": [
@@ -399,6 +462,22 @@
       5,
       4,
       "VAE"
+    ],
+    [
+      7,
+      1,
+      0,
+      6,
+      0,
+      "MODEL"
+    ],
+    [
+      8,
+      6,
+      0,
+      5,
+      5,
+      "MODEL"
     ]
   ],
   "groups": [],

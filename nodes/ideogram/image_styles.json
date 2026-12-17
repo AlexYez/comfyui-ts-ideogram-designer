@@ -1,0 +1,1402 @@
+[
+  {
+    "id": "baroque",
+    "name_ru": "Барокко",
+    "name_en": "Baroque",
+    "category": "Painting",
+    "category_ru": "Живопись",
+    "prompt": "Baroque painting style, dramatic chiaroscuro, a single shaft of light, deep shadow, dynamic diagonal composition"
+  },
+  {
+    "id": "impressionism",
+    "name_ru": "Импрессионизм",
+    "name_en": "Impressionism",
+    "category": "Painting",
+    "category_ru": "Живопись",
+    "prompt": "Sunlit French Impressionist oil portrait, short broken visible brush dabs of lavender and lemon, clear focal detail and lively dappled light filtering through garden leaves, rich complementary color in shadows"
+  },
+  {
+    "id": "pointillism",
+    "name_ru": "Пуантилизм",
+    "name_en": "Pointillism",
+    "category": "Painting",
+    "category_ru": "Живопись",
+    "prompt": "Strict optical pointillism, the entire image including every feature built solely from individually visible uniform dots of pure red, yellow, cyan and blue on ivory ground, no continuous strokes"
+  },
+  {
+    "id": "post-impressionism",
+    "name_ru": "Постимпрессионизм",
+    "name_en": "Post-Impressionism",
+    "category": "Painting",
+    "category_ru": "Живопись",
+    "prompt": "Post-impressionist oil painting made entirely of rhythmic curved strokes, thick parallel comma-shaped marks follow every contour, swirling cobalt sky and radiant ochre highlights, heavy dark outlines"
+  },
+  {
+    "id": "fauvism",
+    "name_ru": "Фовизм",
+    "name_en": "Fauvism",
+    "category": "Painting",
+    "category_ru": "Живопись",
+    "prompt": "Radical Fauvist painting, broad wild strokes of pure vermilion and ultramarine, bright green shadows across the main subject, fierce orange ground, unnatural flat colors instead of local colors"
+  },
+  {
+    "id": "watercolor",
+    "name_ru": "Акварель",
+    "name_en": "Watercolor",
+    "category": "Painting",
+    "category_ru": "Живопись",
+    "prompt": "loose watercolour painting style, wet edges and blooms, white paper showing through, soft pigment granulation"
+  },
+  {
+    "id": "impasto-knife",
+    "name_ru": "Мастихин",
+    "name_en": "Palette Knife",
+    "prompt": "Expressionist oil painting built entirely from very thick raised impasto slabs, broad palette knife strokes of turquoise coral and ochre, tactile ridged paint, no fine detail",
+    "category": "Painting",
+    "category_ru": "Живопись"
+  },
+  {
+    "id": "gouache",
+    "name_ru": "Гуашь",
+    "name_en": "Gouache",
+    "category": "Painting",
+    "category_ru": "Живопись",
+    "prompt": "Opaque matte gouache painting on toned paper, broad overlapping flat brush shapes, dusty peach highlights and cool sage shadows, visible dry scumbled edges with solid chalky coverage"
+  },
+  {
+    "id": "impasto-oil",
+    "name_ru": "Масло с импасто",
+    "name_en": "Impasto Oil",
+    "category": "Painting",
+    "category_ru": "Живопись",
+    "prompt": "Heavy impasto oil painting, extravagant thick twisting ridges of wet pigment and peaks of buttery paint, powerful bristle marks wrapping every contour, side light casting tiny shadows on raised texture"
+  },
+  {
+    "id": "soft-pastel",
+    "name_ru": "Пастель",
+    "name_en": "Soft Pastel",
+    "category": "Painting",
+    "category_ru": "Живопись",
+    "prompt": "Soft pastel drawing on textured mauve paper, powdery broken strokes of peach and lavender chalk, luminous highlights, smudged edges and pastel dust drifting into bare paper"
+  },
+  {
+    "id": "pencil-sketch",
+    "name_ru": "Карандашный набросок",
+    "name_en": "Pencil Sketch",
+    "category": "Drawing",
+    "category_ru": "Рисунок",
+    "prompt": "Unfinished graphite life study on white sketchbook paper, delicate searching construction lines and varied pencil pressure, faint eraser marks, spare contours fading into blank paper, entirely monochrome"
+  },
+  {
+    "id": "charcoal-drawing",
+    "name_ru": "Уголь",
+    "name_en": "Charcoal Drawing",
+    "category": "Drawing",
+    "category_ru": "Рисунок",
+    "prompt": "charcoal drawing style, deep velvety blacks, smudged mid tones, highlights lifted with an eraser, rough paper"
+  },
+  {
+    "id": "pen-and-ink",
+    "name_ru": "Тушь и перо",
+    "name_en": "Pen and Ink",
+    "category": "Drawing",
+    "category_ru": "Рисунок",
+    "prompt": "Black India ink technical pen drawing on white, sharply hatched shadows with dense intersecting diagonal lines and fine stipple, crisp white highlights and absolutely no color washes"
+  },
+  {
+    "id": "ink-splash",
+    "name_ru": "Чернильные брызги",
+    "name_en": "Ink Splash",
+    "prompt": "Expressive black India ink painting dissolving into explosive splashes and long dripping trails, broad calligraphic brushstrokes on stark white paper, one scarlet accent",
+    "category": "Drawing",
+    "category_ru": "Рисунок"
+  },
+  {
+    "id": "charcoal-negative",
+    "name_ru": "Белый мел",
+    "name_en": "White Chalk",
+    "prompt": "White chalk sketch on a matte black school chalkboard, bold loose gestural white strokes, black negative spaces, rubbed chalk dust",
+    "category": "Drawing",
+    "category_ru": "Рисунок"
+  },
+  {
+    "id": "blue-draft",
+    "name_ru": "Инженерный чертёж",
+    "name_en": "Engineering Blueprint",
+    "prompt": "Precise white technical line drawing on dark cobalt blueprint paper, orthographic construction lines, fine grid and circular compass arcs, no solid fills",
+    "category": "Drawing",
+    "category_ru": "Рисунок"
+  },
+  {
+    "id": "etching",
+    "name_ru": "Офорт",
+    "name_en": "Etching",
+    "category": "Drawing",
+    "category_ru": "Рисунок",
+    "prompt": "Intaglio etching, delicate acid bitten hairlines and broad speckled aquatint tone, sepia ink, a rectangular plate impression and generous raw cotton paper margins"
+  },
+  {
+    "id": "victorian-engraving",
+    "name_ru": "Викторианская гравюра",
+    "name_en": "Victorian Engraving",
+    "category": "Drawing",
+    "category_ru": "Рисунок",
+    "prompt": "Victorian steel engraving, intricately crosshatched black ink on cream paper, ornate oval cameo with elaborate engraved roses and ribbons, all shading formed by extremely fine curved lines"
+  },
+  {
+    "id": "blueprint",
+    "name_ru": "Синька",
+    "name_en": "Blueprint",
+    "category": "Drawing",
+    "category_ru": "Рисунок",
+    "prompt": "Antique Prussian blue blueprint contact print. White line drawings of the same subject in front, side and three quarter views in adjacent panels, fine white cross section grids and compass marks, absolutely flat drawing"
+  },
+  {
+    "id": "pop-art",
+    "name_ru": "Поп-арт",
+    "name_en": "Pop Art",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "Pop art comic panel, huge coarse red Ben Day dots visibly cover all midtones, thick black contours, intensely saturated primary colors, sharp yellow starburst backdrop"
+  },
+  {
+    "id": "art-deco",
+    "name_ru": "Ар-деко",
+    "name_en": "Art Deco",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "Art Deco poster style, symmetrical streamlined design, sunburst motifs, gold black and jade, elegant geometric stylisation"
+  },
+  {
+    "id": "risograph-print",
+    "name_ru": "Ризограф",
+    "name_en": "Risograph Print",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "risograph print style, two-colour fluorescent pink and blue layers slightly misaligned, grainy paper, coarse halftone"
+  },
+  {
+    "id": "linocut",
+    "name_ru": "Линогравюра",
+    "name_en": "Linocut",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "linocut print style, high contrast black ink on cream paper, chunky carved marks, visible gouge texture"
+  },
+  {
+    "id": "red-duotone",
+    "name_ru": "Красная шелкография",
+    "name_en": "Red Duotone",
+    "prompt": "Graphic high contrast silkscreen print, strictly flat vermilion red ink and deep black, huge geometric cast shadows, hard threshold shapes, no midtones",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат"
+  },
+  {
+    "id": "op-art",
+    "name_ru": "Оп-арт",
+    "name_en": "Op Art",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "Op art style, black and white geometric pattern creating an illusion of bulging movement, precise hard edges"
+  },
+  {
+    "id": "de-stijl",
+    "name_ru": "Де Стейл",
+    "name_en": "De Stijl",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "De Stijl abstraction, strictly rectilinear grid, all features constructed from solid red yellow blue white and black rectangles like a Mondrian mosaic, no photographic elements",
+    "archived": true
+  },
+  {
+    "id": "torn-zine",
+    "name_ru": "Рваный коллаж",
+    "name_en": "Torn Zine",
+    "prompt": "Handmade torn paper punk zine photomontage, black and white photocopy fragments, jagged white torn seams, acid yellow paper shapes, visible masking tape",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат"
+  },
+  {
+    "id": "art-nouveau",
+    "name_ru": "Ар-нуво",
+    "name_en": "Art Nouveau",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "Art Nouveau poster style, whiplash floral linework, flat decorative colour, ornate framing border, elegant flowing curves"
+  },
+  {
+    "id": "psychedelic-poster",
+    "name_ru": "Психоделика",
+    "name_en": "Psychedelic Poster",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "Psychedelic 1960s concert poster illustration, every surface twists into undulating fluorescent pink, orange and purple contour ribbons, kaleidoscopic flowers and liquid shapes, no photography",
+    "archived": true
+  },
+  {
+    "id": "swiss-style",
+    "name_ru": "Швейцарский стиль",
+    "name_en": "Swiss Style",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "Swiss modernist design with one large monochrome photographic cutout, offset red circle, crisp black ruled grid on off-white with generous margins, disciplined asymmetric graphic composition without small insets"
+  },
+  {
+    "id": "propaganda-poster",
+    "name_ru": "Агитационный плакат",
+    "name_en": "Propaganda Poster",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "Midcentury propaganda poster, monumental heroic low angle pose against a sweeping red banner and diagonal gold sunbeams, flat angular shapes in vermilion and cream, industrial skyline below"
+  },
+  {
+    "id": "screen-print",
+    "name_ru": "Шелкография",
+    "name_en": "Screen Print",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "Three ink silkscreen print, thick opaque overlapping layers of emerald teal, fluorescent pink and golden yellow, visible misregistration at edges and coarse halftone shadows on matte paper"
+  },
+  {
+    "id": "woodcut",
+    "name_ru": "Ксилография",
+    "name_en": "Woodcut",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "High contrast expressionist woodcut printed in black ink on white paper, splintered knife cuts and coarse jagged white gouges through broad black areas, visible wood grain, monochrome"
+  },
+  {
+    "id": "graphic-portrait-poster",
+    "name_ru": "Плакатный портрет",
+    "name_en": "Graphic Portrait Poster",
+    "category": "Print & Posters",
+    "category_ru": "Графика и плакат",
+    "prompt": "Bold contemporary vector portrait poster, shadows and highlights reduced to five hard edged planes in navy, coral, blush and sunflower yellow, large cropped silhouette against flat royal blue"
+  },
+  {
+    "id": "manga",
+    "name_ru": "Манга",
+    "name_en": "Manga",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "Black and white Japanese shoujo manga page, huge sparkling stylized eyes, feathered nib strokes, dotted halftone screentone shadows and radiating speed lines, crisp pure white paper"
+  },
+  {
+    "id": "anime-still",
+    "name_ru": "Аниме-кадр",
+    "name_en": "Anime Still",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "anime film still style, cel shading with hard shadow edges, richly painted background, warm afternoon light"
+  },
+  {
+    "id": "noir-comic",
+    "name_ru": "Нуарный комикс",
+    "name_en": "Noir Comic",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "noir comic style, stark black and white ink, venetian blind shadow bands, heavy silhouettes, high-contrast crush"
+  },
+  {
+    "id": "antique-map",
+    "name_ru": "Старинная карта",
+    "name_en": "Antique Map",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "Antique engraved nautical chart, coastlines and tiny islands contour the subject like a map, tan parchment, compass rose, dotted maritime routes and fine radiating navigation lines",
+    "archived": true
+  },
+  {
+    "id": "golden-age-illustration",
+    "name_ru": "Золотой век иллюстрации",
+    "name_en": "Golden Age Illustration",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "Golden Age American magazine illustration, rich narrative painted in oils with dynamic brushwork and a nostalgic warmly lit railway platform, wind whipping a silk scarf through the composition"
+  },
+  {
+    "id": "children-s-book-illustration",
+    "name_ru": "Детская книжная иллюстрация",
+    "name_en": "Children's Book Illustration",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "Whimsical picture book illustration in wax crayon and soft colored pencil, playful exaggerated proportions, tiny dot eyes, rosy circular cheeks, hand drawn clouds and little animals on textured pastel paper"
+  },
+  {
+    "id": "ligne-claire",
+    "name_ru": "Ясная линия",
+    "name_en": "Ligne Claire",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "Franco Belgian ligne claire comic, extremely uniform thin black contours, absolutely flat light colors with no hatching, intricate European streetscape in crisp perspective, clean daylight"
+  },
+  {
+    "id": "comic-book-art",
+    "name_ru": "Американский комикс",
+    "name_en": "Comic Book Art",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "American superhero comic book cover, dramatically foreshortened close-up, thick energetic black brush lines, bold blue shadows, primary yellow impact burst and red Ben Day dots, dynamic diagonal framing"
+  },
+  {
+    "id": "caricature",
+    "name_ru": "Карикатура",
+    "name_en": "Caricature",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "Editorial caricature with outrageously exaggerated proportions, giant expressive head, comically tiny body, elastic arched eyebrows and a broad crooked smile, lively brush pen and watercolor on white"
+  },
+  {
+    "id": "pin-up",
+    "name_ru": "Пин-ап",
+    "name_en": "Pin-up",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "Playful 1950s pin-up calendar illustration, polished airbrush finish, expressive wink, red polka-dot scarf, sunlit retro diner and pastel mint accents, warm creamy vignette"
+  },
+  {
+    "id": "botanical-illustration",
+    "name_ru": "Ботаническая иллюстрация",
+    "name_en": "Botanical Illustration",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "Botanical natural history plate, delicate transparent watercolor over fine ink, intertwined flowering stems, exposed roots and separate magnified studies of seeds, buds and leaves on ivory paper"
+  },
+  {
+    "id": "anatomical-plate",
+    "name_ru": "Анатомическая таблица",
+    "name_en": "Anatomical Plate",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "Vintage anatomical atlas engraving, detailed scientific cutaway study with one half showing simplified bone structure and the other half intact, sepia contours and pale red pencil, thin unlabeled leader lines"
+  },
+  {
+    "id": "storybook-pastoral-animation",
+    "name_ru": "Пасторальная анимация",
+    "name_en": "Storybook Pastoral Animation",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "Hand-drawn Japanese pastoral animation closeup, youthful expressive cel-painted features, sun sparkling in windblown hair, soft late afternoon shadows, watercolor countryside, tiny cottage under great white clouds"
+  },
+  {
+    "id": "flat-geometric-editorial",
+    "name_ru": "Плоская редакционная графика",
+    "name_en": "Flat Geometric Editorial",
+    "category": "Illustration & Comics",
+    "category_ru": "Иллюстрация и комиксы",
+    "prompt": "Flat editorial portrait in extremely simple cutout shapes, huge sweeping crescent of black hair and geometric orange profile against a cobalt organic shape, small dots for eyes, bold cropped forms and paper grain"
+  },
+  {
+    "id": "cave-painting",
+    "name_ru": "Наскальная живопись",
+    "name_en": "Cave Painting",
+    "category": "Ancient & Medieval",
+    "category_ru": "Древний мир и Средневековье",
+    "prompt": "Prehistoric cave mural on an irregular cracked ochre rock wall, simplified flat silhouettes drawn with red earth and charcoal, negative hand stencils and tiny running bison along the edge, rough mineral texture",
+    "archived": true
+  },
+  {
+    "id": "egyptian-wall-painting",
+    "name_ru": "Египетская роспись",
+    "name_en": "Egyptian Wall Painting",
+    "category": "Ancient & Medieval",
+    "category_ru": "Древний мир и Средневековье",
+    "prompt": "ancient Egyptian tomb wall painting style, flat profile stylisation, hieroglyphic border columns, gold turquoise and ochre, matte plaster surface"
+  },
+  {
+    "id": "greek-vase-painting",
+    "name_ru": "Греческая вазопись",
+    "name_en": "Greek Vase Painting",
+    "category": "Ancient & Medieval",
+    "category_ru": "Древний мир и Средневековье",
+    "prompt": "ancient Greek black-figure vase painting style, pure black silhouettes on terracotta orange, incised interior detail, meander border"
+  },
+  {
+    "id": "roman-mosaic",
+    "name_ru": "Римская мозаика",
+    "name_en": "Roman Mosaic",
+    "category": "Ancient & Medieval",
+    "category_ru": "Древний мир и Средневековье",
+    "prompt": "Roman floor mosaic style, small stone tesserae clearly visible, warm ochre and wine red, grouted seams, worn edges"
+  },
+  {
+    "id": "icon-painting",
+    "name_ru": "Иконопись",
+    "name_en": "Icon Painting",
+    "category": "Ancient & Medieval",
+    "category_ru": "Древний мир и Средневековье",
+    "prompt": "Orthodox icon painting style, egg tempera on wooden panel, gold leaf ground, inverse perspective, finely cracked varnish",
+    "archived": true
+  },
+  {
+    "id": "mesopotamian-relief",
+    "name_ru": "Месопотамский рельеф",
+    "name_en": "Mesopotamian Relief",
+    "category": "Ancient & Medieval",
+    "category_ru": "Древний мир и Средневековье",
+    "prompt": "Ancient Assyrian palace relief, strict profile in low carved sandstone, shallow raised planes with stylized repeating spiral curls, horizontal chiseled borders, single warm limestone color, raking shadows"
+  },
+  {
+    "id": "minoan-fresco",
+    "name_ru": "Минойская фреска",
+    "name_en": "Minoan Fresco",
+    "category": "Ancient & Medieval",
+    "category_ru": "Древний мир и Средневековье",
+    "prompt": "Minoan palace fresco on cracked white lime plaster, strict profile with dark continuous curving contours, flat coral and azure pigment, repeating blue dolphin and wave borders, missing plaster fragments"
+  },
+  {
+    "id": "byzantine-mosaic",
+    "name_ru": "Византийская мозаика",
+    "name_en": "Byzantine Mosaic",
+    "category": "Ancient & Medieval",
+    "category_ru": "Древний мир и Средневековье",
+    "prompt": "Byzantine apse mosaic, brilliant gold tesserae and a radiant circular halo, luminous lapis and jade glass cubes, rigid solemn frontal symmetry, almond eyes, irregular light sparkling on each tile"
+  },
+  {
+    "id": "romanesque-fresco",
+    "name_ru": "Романская фреска",
+    "name_en": "Romanesque Fresco",
+    "category": "Ancient & Medieval",
+    "category_ru": "Древний мир и Средневековье",
+    "prompt": "Romanesque mural on faded plaster inside a rounded arch with bands of rusty red and blue, solemn frontal icon stylization, strong simple dark contours and flattened shading, cracked and weathered lime paint"
+  },
+  {
+    "id": "gothic-stained-glass",
+    "name_ru": "Готический витраж",
+    "name_en": "Gothic Stained Glass",
+    "category": "Ancient & Medieval",
+    "category_ru": "Древний мир и Средневековье",
+    "prompt": "A glowing Gothic rose window, circular floral mandala of ruby and cobalt leaded glass with a small finely painted portrait on a single round cream glass medallion in its center, slender ornate quatrefoil tracery only around the perimeter"
+  },
+  {
+    "id": "illuminated-manuscript",
+    "name_ru": "Иллюминированная рукопись",
+    "name_en": "Illuminated Manuscript",
+    "category": "Ancient & Medieval",
+    "category_ru": "Древний мир и Средневековье",
+    "prompt": "Gilded illuminated medieval manuscript on ivory vellum, tightly framed portrait miniature surrounded by dense curling blue acanthus vines, tiny birds, intricate red flowers and burnished gold leaf border"
+  },
+  {
+    "id": "medieval-tapestry",
+    "name_ru": "Средневековый гобелен",
+    "name_en": "Medieval Tapestry",
+    "category": "Ancient & Medieval",
+    "category_ru": "Древний мир и Средневековье",
+    "prompt": "Medieval woven millefleurs wall tapestry, muted madder red ground densely covered with tiny wildflowers and rabbits, all shapes woven from horizontal wool threads, stepped edges and fringed lower hem"
+  },
+  {
+    "id": "ukiyo-e",
+    "name_ru": "Укиё-э",
+    "name_en": "Ukiyo-e",
+    "category": "Asian Art",
+    "category_ru": "Восточное искусство",
+    "prompt": "Edo period ukiyo-e Japanese woodblock print, flat ivory shapes, sinuous black key lines, indigo waves and coral plum blossoms, flat patterned kimono fabric, asymmetrical cropped framing"
+  },
+  {
+    "id": "persian-miniature",
+    "name_ru": "Персидская миниатюра",
+    "name_en": "Persian Miniature",
+    "category": "Asian Art",
+    "category_ru": "Восточное искусство",
+    "prompt": "Traditional Persian miniature painted in saturated lapis and vermilion gouache, elegant stylized side profile with delicate black eyebrows, gilded flowering trees, flat jewel tones, narrow arabesque manuscript margins"
+  },
+  {
+    "id": "chinese-ink-painting",
+    "name_ru": "Китайская тушь",
+    "name_en": "Chinese Ink Painting",
+    "category": "Asian Art",
+    "category_ru": "Восточное искусство",
+    "prompt": "Chinese gongbi silk painting, precise dark ink contours, mineral green shading and rich black ink folds, pale misty mountain landscape with pine branches painted behind the subject, loose flowing ribbons"
+  },
+  {
+    "id": "sumi-e",
+    "name_ru": "Суми-э",
+    "name_en": "Sumi-e",
+    "category": "Asian Art",
+    "category_ru": "Восточное искусство",
+    "prompt": "Japanese sumi-e on white rice paper, entire form suggested with very few sweeping black bamboo brush gestures, broken dry edges, pools of diluted gray ink, vast untouched white space, monochrome",
+    "archived": true
+  },
+  {
+    "id": "mughal-miniature",
+    "name_ru": "Могольская миниатюра",
+    "name_en": "Mughal Miniature",
+    "category": "Asian Art",
+    "category_ru": "Восточное искусство",
+    "prompt": "Mughal court miniature painting, elegant strict side profile in an oval medallion on pale turquoise, precise opaque gouache, pearl details, tiny painted red flowers and gold margins"
+  },
+  {
+    "id": "islamic-geometric-pattern",
+    "name_ru": "Исламский орнамент",
+    "name_en": "Islamic Geometric Pattern",
+    "category": "Asian Art",
+    "category_ru": "Восточное искусство",
+    "prompt": "Ottoman tile painting, integrated flat illustrated profile on turquoise glazed ceramic, elaborate tessellated lapis and white star motifs surrounding and decorating the subject, continuous ceramic tiles from edge to edge"
+  },
+  {
+    "id": "minhwa",
+    "name_ru": "Минхва",
+    "name_en": "Korean Minhwa",
+    "category": "Asian Art",
+    "category_ru": "Восточное искусство",
+    "prompt": "Korean minhwa folk painting on warm mulberry paper, playful flat forms surrounded by large peonies, a smiling striped tiger and a magpie, soft gradients of coral and jade, decorative clouds"
+  },
+  {
+    "id": "thai-temple-mural",
+    "name_ru": "Тайская храмовая роспись",
+    "name_en": "Thai Temple Mural",
+    "category": "Asian Art",
+    "category_ru": "Восточное искусство",
+    "prompt": "Thai temple painting on black lacquer, elegant flat decorated profile with a single tall pointed golden crown, flowing flame-shaped gilded lines, ornate curling gold leaves in the background, red and gold silk"
+  },
+  {
+    "id": "irezumi",
+    "name_ru": "Ирезуми",
+    "name_en": "Irezumi",
+    "category": "Asian Art",
+    "category_ru": "Восточное искусство",
+    "prompt": "Japanese irezumi tattoo flash, bold black flowing wave bars around a central figure, fierce red peonies and orange koi, heavy black outlines with soft black shading on warm ivory paper"
+  },
+  {
+    "id": "russian-lubok",
+    "name_ru": "Лубок",
+    "name_en": "Russian Lubok",
+    "category": "Folk Art",
+    "category_ru": "Народное искусство",
+    "prompt": "Russian lubok folk illustration filling the whole scene, bold hand cut black contours, rosy cheeks, rustic red flowers with curling green leaves on yellowed paper, bright vermilion and indigo hand painted shapes"
+  },
+  {
+    "id": "african-tribal-art",
+    "name_ru": "Африканская пластика",
+    "name_en": "African Tribal Art",
+    "category": "Folk Art",
+    "category_ru": "Народное искусство",
+    "prompt": "Carved West African wooden mask sculpture, elongated geometric planes and inset almond shapes, striking white kaolin markings on dark polished hardwood, raised scarification patterns, museum display"
+  },
+  {
+    "id": "aboriginal-dot-painting",
+    "name_ru": "Точечная живопись аборигенов",
+    "name_en": "Aboriginal Dot Painting",
+    "category": "Folk Art",
+    "category_ru": "Народное искусство",
+    "prompt": "Dense dot art mosaic, the entire figure and background built only from thousands of individual round ochre, ivory, rust and gold dots on black, flowing concentric dotted paths and nested rings, flat stylization"
+  },
+  {
+    "id": "mesoamerican-codex",
+    "name_ru": "Мезоамериканский кодекс",
+    "name_en": "Mesoamerican Codex",
+    "category": "Folk Art",
+    "category_ru": "Народное искусство",
+    "prompt": "Pre-Columbian Mesoamerican painted codex on folded bark paper, angular figures in profile, thick block outlines, stepped fret motifs, jade and cinnabar flat pigment, geometric feather ornaments"
+  },
+  {
+    "id": "celtic-knotwork",
+    "name_ru": "Кельтский орнамент",
+    "name_en": "Celtic Knotwork",
+    "category": "Folk Art",
+    "category_ru": "Народное искусство",
+    "prompt": "Celtic knotwork illumination, the whole silhouette interwoven from continuous braided ribbons of emerald, ivory and gold, alternating over and under, spiral terminals on dark green vellum"
+  },
+  {
+    "id": "alebrije",
+    "name_ru": "Мексиканский алебрихе",
+    "name_en": "Alebrije",
+    "category": "Folk Art",
+    "category_ru": "Народное искусство",
+    "prompt": "Hand carved Mexican alebrije figurine. A fantastic ornate winged wooden sculpture entirely painted with bright multicolored patterns of tiny dots and chevrons, curling orange horns and large turquoise wings, against dark green"
+  },
+  {
+    "id": "madhubani",
+    "name_ru": "Мадхубани",
+    "name_en": "Madhubani",
+    "category": "Folk Art",
+    "category_ru": "Народное искусство",
+    "prompt": "Madhubani painting in bright yellow and red on handmade paper, huge black almond eyes in profile, intricate double outlines, fish motifs, vivid pink lotuses, tiny parallel lines fill every flat shape"
+  },
+  {
+    "id": "warli",
+    "name_ru": "Варли",
+    "name_en": "Warli",
+    "category": "Folk Art",
+    "category_ru": "Народное искусство",
+    "prompt": "Traditional Warli rice paste mural of a village celebration, extremely simple white stick figures made from triangles with white round heads holding hands and dancing, flat white paint on red mud, no naturalistic features"
+  },
+  {
+    "id": "pichwai",
+    "name_ru": "Пичхваи",
+    "name_en": "Pichwai",
+    "category": "Folk Art",
+    "category_ru": "Народное искусство",
+    "prompt": "Pichwai textile painting, ornate frontal composition framed by large pink lotuses, dark green lily pads and rows of small white cows, flat deep indigo ground with delicate gold embellishment"
+  },
+  {
+    "id": "scandinavian-folk-art",
+    "name_ru": "Скандинавский народный орнамент",
+    "name_en": "Scandinavian Folk Art",
+    "category": "Folk Art",
+    "category_ru": "Народное искусство",
+    "prompt": "Swedish folk art cutout in flat gouache, a symmetrical decorative panel with mirrored scarlet tulips and tiny white birds, simple bright features and rosy cheeks, deep Nordic blue and cream"
+  },
+  {
+    "id": "renaissance",
+    "name_ru": "Ренессанс",
+    "name_en": "Renaissance",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "High Renaissance oil on poplar panel, delicate smoky sfumato transitions, quiet pyramidal composition framed by a stone loggia opening onto distant blue mountains and winding rivers, muted umber and olive glaze"
+  },
+  {
+    "id": "mannerism",
+    "name_ru": "Маньеризм",
+    "name_en": "Mannerism",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "Italian Mannerist painting, impossibly elongated elegant forms twisting in a serpentine pose, cool pearl flesh tones, bright acid pink and chartreuse drapery, compressed turbulent composition"
+  },
+  {
+    "id": "dutch-still-life",
+    "name_ru": "Голландский натюрморт",
+    "name_en": "Dutch Still Life",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "Seventeenth century Dutch still life in oils, close tabletop arrangement of peeled lemon, tarnished silver goblet, dark grapes and ivory linen, vanishing black backdrop, glints of window light and meticulous reflections",
+    "archived": true
+  },
+  {
+    "id": "rococo",
+    "name_ru": "Рококо",
+    "name_en": "Rococo",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "Playful Rococo oil painting, airy pastel pink and powder blue silks, gilded scrolling asymmetrical shell decoration, garlands of roses, fluttering ribbons, feathery brushwork in an ornamental salon"
+  },
+  {
+    "id": "neoclassicism",
+    "name_ru": "Неоклассицизм",
+    "name_en": "Neoclassicism",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "Neoclassical painting in the manner of an ancient Roman frieze, stately sculptural silhouette in ivory drapery, crimson sash, symmetrical fluted columns, precise contours and clear cool light"
+  },
+  {
+    "id": "romanticism",
+    "name_ru": "Романтизм",
+    "name_en": "Romanticism",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "Romantic era oil painting of a windswept figure on a cliff, storm clouds breaking over a distant sea, violent waves and a dramatic shaft of sunlight, sublime and turbulent atmosphere"
+  },
+  {
+    "id": "realism",
+    "name_ru": "Реализм",
+    "name_en": "Realism",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "Nineteenth century social realist oil painting on coarse linen, a weathered rural workshop, rough umber strokes, worn work clothes, honest unidealized textures in cool diffused window light"
+  },
+  {
+    "id": "gothic-romantic-portraiture",
+    "name_ru": "Готический романтизм",
+    "name_en": "Gothic Romantic Portraiture",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "Gothic romantic oil portrait, deep black lace and a single crimson rose, moonlit ruined pointed arch, mist, pale cold highlights over deep velvet black shadows, dark melancholy"
+  },
+  {
+    "id": "pre-raphaelite",
+    "name_ru": "Прерафаэлиты",
+    "name_en": "Pre-Raphaelite",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "Pre-Raphaelite oil painting with intensely detailed wildflowers and trailing ivy intertwining through the composition, luminous jewel green satin and medieval embroidery, radiant auburn gold light"
+  },
+  {
+    "id": "symbolism",
+    "name_ru": "Символизм",
+    "name_en": "Symbolism",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "Symbolist dream painting, enormous crescent moon reflected in lavender water, floating white lilies, delicate violet mist and gold stars, enigmatic elongated silhouettes in twilight"
+  },
+  {
+    "id": "vienna-secession",
+    "name_ru": "Венский сецессион",
+    "name_en": "Vienna Secession",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "Vienna Secession decorative painting, shimmering gold leaf ground with dense tessellated spirals, tiny black and white checkerboards and jewel rectangles dissolving the silhouette into ornament"
+  },
+  {
+    "id": "belle-epoque",
+    "name_ru": "Прекрасная эпоха",
+    "name_en": "Belle Époque Poster",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "Belle Epoque Paris lithograph, elegant sweeping silhouette and a flamboyant feathered wide brimmed hat, large flowing vermilion and black shapes on warm poster paper, cabaret atmosphere without lettering"
+  },
+  {
+    "id": "edwardian-illustration",
+    "name_ru": "Эдвардианская иллюстрация",
+    "name_en": "Edwardian Illustration",
+    "category": "European Classics",
+    "category_ru": "Европейская классика",
+    "prompt": "Edwardian fashion illustration, crisp flowing black dip pen lines against bare white page, elaborate high lace collar, hat with ribbon, sparse delicate crosshatching and restrained blush wash"
+  },
+  {
+    "id": "expressionism",
+    "name_ru": "Экспрессионизм",
+    "name_en": "Expressionism",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "German expressionist painting, violent angular forms, slashing black outlines, acid green and violet shadows, raw exposed canvas, distorted perspective and emotionally charged diagonal brush strokes"
+  },
+  {
+    "id": "cubism",
+    "name_ru": "Кубизм",
+    "name_en": "Cubism",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "Extreme cubist portrait. A single asymmetrical split face with the profile nose and frontal eye interlocked, impossible overlapping angular cheek planes in ochre charcoal and muted teal, all features fractured into sharp geometric shapes"
+  },
+  {
+    "id": "futurism",
+    "name_ru": "Футуризм",
+    "name_en": "Futurism",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "Italian futurist painting, repeated overlapping translucent silhouettes accelerating from left to right, tapered speed lines and metallic arcs, crimson and cobalt diagonal forces, rhythmic motion throughout"
+  },
+  {
+    "id": "dada-photomontage",
+    "name_ru": "Дадаистский фотомонтаж",
+    "name_en": "Dada Photomontage",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "Dada photomontage assembled from mismatched clippings, cut-out oversized eye and fragments of machinery pasted at absurd scales, torn newsprint and black and white photo scraps on aged ivory paper"
+  },
+  {
+    "id": "suprematism",
+    "name_ru": "Супрематизм",
+    "name_en": "Suprematism",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "A suprematist figure constructed entirely from tilted black bars, crimson rectangles, ochre wedges and one circle, stark off-white textured canvas floating shapes, pure graphic abstraction throughout",
+    "archived": true
+  },
+  {
+    "id": "constructivism",
+    "name_ru": "Конструктивизм",
+    "name_en": "Constructivism",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "Soviet constructivist poster photomontage, a stark grainy black and white cutout on diagonally divided red and beige paper, triangular red beams and industrial steel lattice girders, dramatic low angle"
+  },
+  {
+    "id": "bauhaus",
+    "name_ru": "Баухаус",
+    "name_en": "Bauhaus",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "Bauhaus graphic print on warm ivory paper, stylized geometric figure in profile constructed from flat overlapping circles and triangular wedges, bold red blue and yellow planes, precise asymmetrical composition without any gradients"
+  },
+  {
+    "id": "surrealism",
+    "name_ru": "Сюрреализм",
+    "name_en": "Surrealism",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "Surrealist oil painting, impossible opening through the subject revealing a blue sky with clouds and a floating island, suspended objects casting long shadows over an infinite desert, meticulous illusion"
+  },
+  {
+    "id": "abstract-expressionism",
+    "name_ru": "Абстрактный экспрессионизм",
+    "name_en": "Abstract Expressionism",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "Abstract expressionist action painting, the entire subject dissolved into tangled skeins of dripped black and ivory enamel and energetic orange splashes, chaotic gestural marks on unprimed linen",
+    "archived": true
+  },
+  {
+    "id": "minimalism",
+    "name_ru": "Минимализм",
+    "name_en": "Minimalism",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "Ultra minimalist continuous line art, a single slender unbroken black contour on vast warm white space with one small terracotta sun, no fill, no shading, radically simplified shapes"
+  },
+  {
+    "id": "hyperrealism",
+    "name_ru": "Гиперреализм",
+    "name_en": "Hyperrealism",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "Hyperrealist airbrushed extreme close-up, crisp magnified detail of crystal clear water droplets resting directly on the skin, distinct pores and tiny hair against a pure black background with brilliant glassy reflections"
+  },
+  {
+    "id": "naive-art",
+    "name_ru": "Наивное искусство",
+    "name_en": "Naive Art",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "Naive folk painting, charmingly awkward proportions and simplified round shapes, flat bright primary colors, little houses, daisies and rounded trees in an invented village with no perspective"
+  },
+  {
+    "id": "art-brut",
+    "name_ru": "Ар брют",
+    "name_en": "Art Brut",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "Art brut outsider drawing, obsessive frantic ballpoint scribbles and rough wax crayon on torn cardboard, disproportionate forms, jagged black zigzags, repeated scratchy marks and crude red symbols"
+  },
+  {
+    "id": "memphis-design",
+    "name_ru": "Мемфис",
+    "name_en": "Memphis Design",
+    "category": "Avant-Garde & Modernism",
+    "category_ru": "Авангард и модернизм",
+    "prompt": "Bold 1980s Memphis Milano illustration on bright solid pink, spotted black and white clothing, teal squiggles and bright yellow triangles, chunky stylized features, orange lipstick, graphic stylized flat vector art"
+  },
+  {
+    "id": "analog-film",
+    "name_ru": "Аналоговая плёнка",
+    "name_en": "Analog Film",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "analog film photo, subtle film grain, natural imperfections, soft contrast, realistic colour response",
+    "archived": true
+  },
+  {
+    "id": "neo-noir",
+    "name_ru": "Неонуар",
+    "name_en": "Neo-Noir",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "Neo-noir neon night photograph, split lighting with saturated cyan on one side and deep magenta on the other, dark rainy city with blurred neon signs behind wet glass"
+  },
+  {
+    "id": "giallo",
+    "name_ru": "Джалло",
+    "name_en": "Giallo",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "Italian giallo suspense film still, a harsh triangular shaft of lemon yellow light slicing a saturated blood red room, theatrical extreme shadows, canted close-up, rich vintage grain"
+  },
+  {
+    "id": "silent-film",
+    "name_ru": "Немое кино",
+    "name_en": "Silent Film",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "silent film look, monochrome or sepia tint, vintage vignette, theatrical staging, early-cinema texture",
+    "archived": true
+  },
+  {
+    "id": "cyanotype-print",
+    "name_ru": "Цианотипия",
+    "name_en": "Cyanotype",
+    "prompt": "Traditional contact cyanotype print, strictly two colors of intense Prussian blue and ivory white, delicate photographic negative, rough brushed emulsion edges",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино"
+  },
+  {
+    "id": "xray-film",
+    "name_ru": "Рентген",
+    "name_en": "X-Ray Film",
+    "prompt": "Translucent luminous cyan X-ray radiograph on pitch black film, ghostly overlapping internal skeletal structures, glowing thin white edges",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино"
+  },
+  {
+    "id": "polaroid",
+    "name_ru": "Полароид",
+    "name_en": "Polaroid",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "Vintage instant polaroid print lying on a cork tabletop, unmistakable creamy white square border with a much thicker bottom, slightly faded cyan blacks, yellow highlights, emulsion streak at one corner"
+  },
+  {
+    "id": "lomography",
+    "name_ru": "Ломография",
+    "name_en": "Lomography",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "Lomography cross processed slide film, extreme circular black vignetting and fisheye barrel distortion, electric green shadows and tangerine highlights, strong magenta light leak on one edge"
+  },
+  {
+    "id": "disposable-camera",
+    "name_ru": "Одноразовая камера",
+    "name_en": "Disposable Camera",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "Disposable party camera snapshot, off-center framing, harsh flat on-camera flash, sharply outlined cast shadow on a red wall, distant lights swallowed by darkness, red date-free film burn at bottom edge"
+  },
+  {
+    "id": "infrared-photography",
+    "name_ru": "Инфракрасная фотография",
+    "name_en": "Infrared Photography",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "False color infrared Aerochrome photograph outdoors, all foliage glows intense scarlet and pink against an almost black blue sky, near white luminous highlights, high contrast",
+    "archived": true
+  },
+  {
+    "id": "double-exposure",
+    "name_ru": "Двойная экспозиция",
+    "name_en": "Double Exposure",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "Fine art double exposure photograph, a dark side profile silhouette filled from edge to edge with a translucent pine forest and drifting white fog, treetops break through the silhouette, seamless white negative space",
+    "archived": true
+  },
+  {
+    "id": "film-noir",
+    "name_ru": "Фильм-нуар",
+    "name_en": "Film Noir",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "Strictly black and white 1940s film noir still, hard horizontal stripes of Venetian blind shadows across the subject, smoke caught in a single backlight, crushed black backgrounds, silver highlights"
+  },
+  {
+    "id": "technicolor",
+    "name_ru": "Техниколор",
+    "name_en": "Technicolor",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "Three strip Technicolor musical film still, brilliant saturated cherry reds and deep emerald greens, glossy painted studio scenery, pastel highlights, theatrical golden key light and crisp separation"
+  },
+  {
+    "id": "german-expressionist-cinema",
+    "name_ru": "Немецкий киноэкспрессионизм",
+    "name_en": "German Expressionist Cinema",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "German expressionist silent cinema in sharp monochrome, canted camera, grotesquely skewed painted archways, huge angular painted shadows cutting diagonally across the frame",
+    "archived": true
+  },
+  {
+    "id": "spaghetti-western",
+    "name_ru": "Спагетти-вестерн",
+    "name_en": "Spaghetti Western",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "Spaghetti western film still, extreme close crop with a dusty weathered wide-brim hat casting a hard band of shade, hot ochre desert and a distant lone mesa, gritty sun-bleached film grain"
+  },
+  {
+    "id": "found-footage",
+    "name_ru": "Найденная плёнка",
+    "name_en": "Found Footage",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "Found footage captured by a handheld night vision camcorder, entirely phosphor green and black, noisy infrared bloom, heavy analog scan lines, torn VHS tracking bands near the bottom, skewed framing"
+  },
+  {
+    "id": "luminous-cinematic-realism",
+    "name_ru": "Светящийся кинореализм",
+    "name_en": "Luminous Cinematic Realism",
+    "category": "Photography & Film",
+    "category_ru": "Фото и кино",
+    "prompt": "Luminous cinematic realism, strong backlit golden hour rim light throughout, beams through suspended dust in an amber haze, blue shadows, oval bokeh and a thin horizontal anamorphic lens flare"
+  },
+  {
+    "id": "papercut",
+    "name_ru": "Бумажная вырезка",
+    "name_en": "Papercut",
+    "category": "Paper & Fabric",
+    "category_ru": "Бумага и ткань",
+    "prompt": "Handmade multilayer paper cut relief, crisp silhouettes made of stacked colored cardstock, clear cast shadows between separated layers, scalloped edges and visible paper fibers, coral mint and cream"
+  },
+  {
+    "id": "paper-collage",
+    "name_ru": "Бумажный коллаж",
+    "name_en": "Paper Collage",
+    "category": "Paper & Fabric",
+    "category_ru": "Бумага и ткань",
+    "prompt": "Hand assembled torn colored paper mosaic, every shape including skin and hair built of small overlapping irregular scraps of solid pastel paper, frayed white edges, visible glue texture on tan card"
+  },
+  {
+    "id": "knitted-toy",
+    "name_ru": "Вязаная игрушка",
+    "name_en": "Knitted Toy",
+    "prompt": "Macro photograph of a handmade crochet doll, entire figure including face made from chunky knitted yarn loops, embroidered eyes, thick wool strands, tactile fuzzy stitches",
+    "category": "Paper & Fabric",
+    "category_ru": "Бумага и ткань"
+  },
+  {
+    "id": "felt-cutout",
+    "name_ru": "Аппликация из фетра",
+    "name_en": "Felt Appliqué",
+    "prompt": "Flat handmade felt appliqué illustration, every shape cut from fuzzy colored wool felt with thick visible contrasting blanket stitches, layered fabric",
+    "category": "Paper & Fabric",
+    "category_ru": "Бумага и ткань"
+  },
+  {
+    "id": "embroidery",
+    "name_ru": "Вышивка",
+    "name_en": "Embroidery",
+    "category": "Paper & Fabric",
+    "category_ru": "Бумага и ткань",
+    "prompt": "A textile illustration made entirely of parallel colored embroidery floss stitches on navy blue linen, dense satin stitching, raised golden threads tracing outlines, decorative stitched flowers framing the central motif"
+  },
+  {
+    "id": "amigurumi",
+    "name_ru": "Амигуруми",
+    "name_en": "Amigurumi",
+    "category": "Paper & Fabric",
+    "category_ru": "Бумага и ткань",
+    "prompt": "Japanese amigurumi crochet plush miniature with a huge round head, tiny body, black safety eyes, rosy stitched cheeks, conspicuous spiral rows of single crochet loops, pale mint studio"
+  },
+  {
+    "id": "velvet",
+    "name_ru": "Бархат",
+    "name_en": "Velvet",
+    "category": "Paper & Fabric",
+    "category_ru": "Бумага и ткань",
+    "prompt": "A sculpture sewn entirely from burgundy velvet, velvety plush soft folds across every feature and every shape of the silhouette, soft light gliding across the fabric pile, rich wine red monochrome"
+  },
+  {
+    "id": "embossed-foil",
+    "name_ru": "Тиснёная фольга",
+    "name_en": "Embossed Foil",
+    "category": "Paper & Fabric",
+    "category_ru": "Бумага и ткань",
+    "prompt": "Raised gold hot foil stamping on matte forest green cardstock, fine beveled golden linework defining the forms, blind embossed shadows, flat dark paper interiors, glancing light"
+  },
+  {
+    "id": "porcelain",
+    "name_ru": "Фарфор",
+    "name_en": "Porcelain",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы",
+    "prompt": "Glazed white porcelain figurine with delicate cobalt blue floral decoration painted directly on the glossy ceramic, smooth ivory contours, small bright reflections, pale blue tabletop"
+  },
+  {
+    "id": "lead-glass",
+    "name_ru": "Свинцовый витраж",
+    "name_en": "Leaded Glass",
+    "prompt": "Flat stained glass window design, entire subject made of angular translucent colored glass shards divided by thick black solder lines, backlit ruby amber and cobalt",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы"
+  },
+  {
+    "id": "copper-coin",
+    "name_ru": "Медный рельеф",
+    "name_en": "Copper Relief",
+    "prompt": "Embossed antique copper bas-relief sculpture, the entire subject sculpted in oxidized copper with raised polished highlights, verdigris recesses, raking side light",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы"
+  },
+  {
+    "id": "faceted-crystal",
+    "name_ru": "Грани кристалла",
+    "name_en": "Crystal Facets",
+    "prompt": "Sculpture carved entirely from transparent faceted cut crystal, sharp prismatic planes, spectral refractions, black studio background, sparkling caustics",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы"
+  },
+  {
+    "id": "gold-kintsugi",
+    "name_ru": "Кинцуги",
+    "name_en": "Kintsugi",
+    "prompt": "Fine art sculpture entirely made of fractured white glazed porcelain mended with branching veins of brilliant metallic gold, charcoal background, soft museum lighting",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы"
+  },
+  {
+    "id": "clay-render",
+    "name_ru": "Клэй-рендер",
+    "name_en": "Clay Render",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы",
+    "prompt": "Monochrome matte gray clay maquette, an untextured digital sculpt with precise carved grooves and clay-gray surfaces throughout, soft ambient occlusion, neutral gray cyclorama"
+  },
+  {
+    "id": "claymation",
+    "name_ru": "Пластилиновая лепка",
+    "name_en": "Claymation",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы",
+    "prompt": "A handmade claymation stop motion movie character, the entire figure sculpted from colorful soft modeling clay with rounded simplified features, oversized white cartoon eyeballs, tiny dot pupils and chunky wavy molded hair, miniature set, warm lights"
+  },
+  {
+    "id": "wood-carving",
+    "name_ru": "Резьба по дереву",
+    "name_en": "Wood Carving",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы",
+    "prompt": "Hand carved wooden statue, all forms cut from a single block of honey colored cedar, broad chisel facets, concentric wood grain crossing the features, warm raking light on rough cut edges"
+  },
+  {
+    "id": "liquid-chrome",
+    "name_ru": "Жидкий хром",
+    "name_en": "Liquid Chrome",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы",
+    "prompt": "A dripping liquid chrome bust, solid reflective mercury metal from head to base. All facial features and strands sculpted entirely in mirror polished silver, long molten silver drips along the lower edge, black void, no skin colors"
+  },
+  {
+    "id": "holographic",
+    "name_ru": "Голографическая иризация",
+    "name_en": "Holographic Iridescence",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы",
+    "prompt": "Iridescent holographic foil relief, every surface made of metallic rainbow diffraction film, luminous prismatic reflections contour the face and hair, embossing, deep purple ground"
+  },
+  {
+    "id": "frosted-glass",
+    "name_ru": "Матовое стекло",
+    "name_en": "Frosted Glass",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы",
+    "prompt": "Solid frosted glass sculpture, pale ice green translucent silhouette with sandblasted matte faces, light scattered through milky volumes, thin clear edges glowing against deep navy"
+  },
+  {
+    "id": "translucent-resin",
+    "name_ru": "Полупрозрачная смола",
+    "name_en": "Translucent Resin",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы",
+    "prompt": "Clear amber casting resin sculpture with tiny trapped air bubbles and dried wildflowers suspended inside the transparent volumes, rounded glossy edges, honey colored caustics"
+  },
+  {
+    "id": "glossy-latex",
+    "name_ru": "Глянцевый латекс",
+    "name_en": "Glossy Latex",
+    "category": "Sculpture & Materials",
+    "category_ru": "Скульптура и материалы",
+    "prompt": "Shiny scarlet latex sculpture, the complete bust molded from smooth glossy red rubber including hair and face with sharp white rectangular specular reflections, crimson monochrome, dark studio"
+  },
+  {
+    "id": "neon-contour",
+    "name_ru": "Неоновый контур",
+    "name_en": "Neon Outline",
+    "prompt": "Luminous continuous neon tube drawing on pure black, every contour made of hot pink and electric blue glowing light, black interiors, no photographic shading",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство"
+  },
+  {
+    "id": "glitch-art",
+    "name_ru": "Глитч-арт",
+    "name_en": "Glitch Art",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "Intense datamosh glitch art, thick red green blue separation along all contours, dozens of clearly displaced horizontal rectangular pixel strips cutting through the center, hot magenta interference bands on navy"
+  },
+  {
+    "id": "retro-sprite",
+    "name_ru": "Ретро-спрайт",
+    "name_en": "Retro Sprite",
+    "prompt": "Authentic chunky 32 by 32 video game pixel sprite, giant visible square pixels, stepped edges, limited 8 color arcade palette, nearest neighbor enlargement",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство"
+  },
+  {
+    "id": "epic-fantasy-concept",
+    "name_ru": "Эпический фэнтези-концепт",
+    "name_en": "Epic Fantasy Concept",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "Epic high fantasy concept illustration, engraved silver armor set with turquoise jewels, grand ruined elven arches and a dragon circling a distant mountain citadel, dramatic golden god rays"
+  },
+  {
+    "id": "biomechanical-horror",
+    "name_ru": "Биомеханический хоррор",
+    "name_en": "Biomechanical Horror",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "Dark biomechanical science fiction sculpture, intertwined ribbed hoses, vertebrae-like titanium plates and black cables merge into the sculpted features, skeletal industrial architecture and eerie teal backlight",
+    "archived": true
+  },
+  {
+    "id": "digital-painting",
+    "name_ru": "Цифровая живопись",
+    "name_en": "Digital Painting",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "Polished digital fantasy painting with exquisitely blended gradients and sharp luminous edges, windswept strands glowing violet, floating golden sparks, magical turquoise backlight and deep plum atmosphere"
+  },
+  {
+    "id": "concept-art",
+    "name_ru": "Концепт-арт",
+    "name_en": "Concept Art",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "Production concept art sheet on cool gray paper, one large fully painted hero study flanked by smaller rough silhouette variations, material swatches and loose construction sketches, no labels"
+  },
+  {
+    "id": "matte-painting",
+    "name_ru": "Мэт-пейнтинг",
+    "name_en": "Matte Painting",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "Wide cinematic matte painting, a single foreground traveler seen only from behind looking over a vast floating city of stone spires and waterfalls, hazy mountain ranges and glowing clouds, atmospheric fantasy vista"
+  },
+  {
+    "id": "3d-render",
+    "name_ru": "3D-рендер",
+    "name_en": "3D Render",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "Stylized 3D designer vinyl toy render, smooth molded plastic with visible assembly seams and sculpted chunky shapes, subtle satin highlights, miniature collectible standing on a lavender circular plinth"
+  },
+  {
+    "id": "low-poly",
+    "name_ru": "Low poly",
+    "name_en": "Low Poly",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "Low polygon 3D art, coarse angular faceted mesh with clearly separate flat triangular faces across all surfaces, hard edges, dramatic blue and coral lighting, no smooth shading"
+  },
+  {
+    "id": "voxel-art",
+    "name_ru": "Воксель",
+    "name_en": "Voxel Art",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "Three-dimensional voxel art figure in a block-building game, chunky cubic head and limbs, stair-stepped hair made of visible large solid golden cubes, blocky square eyes, floating grassy island, solid pastel sky"
+  },
+  {
+    "id": "isometric",
+    "name_ru": "Изометрия",
+    "name_en": "Isometric",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "Isometric illustration of a miniature furnished studio office, one single person sitting in a chair, a desk with computer and houseplants, a detailed bookcase, cozy amber light and clean lavender floor, orthographic view from above"
+  },
+  {
+    "id": "pixel-art",
+    "name_ru": "Пиксель-арт",
+    "name_en": "Pixel Art",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "Close-up pixel art portrait from a Game Boy role playing game, screen filled with blocky pixels, four tones of olive and pale lime green, crisp black jagged outlines, dithering in shadows on solid green"
+  },
+  {
+    "id": "ascii-art",
+    "name_ru": "ASCII-арт",
+    "name_en": "ASCII Art",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "ASCII art on black, entirely made of luminous green computer characters like @ # % + = : aligned in a coarse terminal grid, black gaps between glyphs, exclusively green on black, no other colors or continuous contours"
+  },
+  {
+    "id": "wireframe",
+    "name_ru": "Вайрфрейм",
+    "name_en": "Wireframe",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "A hollow glowing cyan 3D grid head and shoulder study, black interior with only bright curving blue lines tracing the contours, fine quadrilateral mesh sweeping across the face and flowing strands, infinite pitch black background"
+  },
+  {
+    "id": "rounded-3d-mascot",
+    "name_ru": "Округлый 3D-маскот",
+    "name_en": "Rounded 3D Mascot",
+    "category": "Digital Art",
+    "category_ru": "Цифровое искусство",
+    "prompt": "Rounded 3D cartoon mascot, exaggerated huge head, enormous glossy expressive eyes, tiny rounded nose and simplified soft hair clumps, warm playful smile, soft peach studio, animated feature film finish"
+  },
+  {
+    "id": "old-school-tattoo",
+    "name_ru": "Тату олд-скул",
+    "name_en": "Old School Tattoo",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "old school tattoo flash style, bold black outlines, limited red green and yellow, heavy solid fills, aged paper",
+    "archived": true
+  },
+  {
+    "id": "synthwave",
+    "name_ru": "Синтвейв",
+    "name_en": "Synthwave",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "Synthwave airbrush illustration, giant striped coral sun, receding neon magenta grid and jagged purple mountains at sunset, dramatic cyan rim lighting, saturated violet shadows"
+  },
+  {
+    "id": "y2k-aesthetic",
+    "name_ru": "Y2K",
+    "name_en": "Y2K Aesthetic",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "Y2K chrome futuristic editorial design, iridescent wraparound sunglasses, silver inflatable stars and translucent blue plastic, metallic butterfly motifs, bright white flash and icy periwinkle gradients"
+  },
+  {
+    "id": "retrofuturism",
+    "name_ru": "Ретрофутуризм",
+    "name_en": "Retrofuturism",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "1950s atomic age retrofuturism pulp painting, bubble helmet and sleek chrome fins, silver rocket ships and a giant ringed planet in a turquoise sky, orange airbrushed highlights"
+  },
+  {
+    "id": "vaporwave",
+    "name_ru": "Вапорвейв",
+    "name_en": "Vaporwave",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "Vaporwave digital collage, lilac marble bust with bright cyan shadows in front of a striped pink sunset, receding lavender grid floor, floating retro computer windows and palm silhouettes"
+  },
+  {
+    "id": "graffiti",
+    "name_ru": "Граффити",
+    "name_en": "Graffiti",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "Entire subject spray painted as a large graffiti mural on weathered brick, wild interlocking gradients in lime orange and purple, thick black outlines, dripping paint, a spray can on the pavement for scale"
+  },
+  {
+    "id": "stencil-street-art",
+    "name_ru": "Стенсил",
+    "name_en": "Stencil Street Art",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "Street stencil on a crumbling gray concrete wall, sharp cutouts of black spray paint with stencil bridges, a single vermilion accent, rough overspray edges, flaking plaster visible through the shapes"
+  },
+  {
+    "id": "mid-century-modern",
+    "name_ru": "Mid-century modern",
+    "name_en": "Mid-Century Modern",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "Mid century modern cut paper illustration, asymmetrical flat abstract silhouettes, boomerang shapes, slender tapered limbs, mustard ochre olive and burnt orange, subtle screenprinted texture"
+  },
+  {
+    "id": "sixties-mod",
+    "name_ru": "Мод шестидесятых",
+    "name_en": "1960s Mod",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "Swinging sixties London mod fashion poster, sharp cropped silhouette, oversized round white sunglasses and bold contrasting black and white checks against saturated orange concentric circles"
+  },
+  {
+    "id": "seventies-retro",
+    "name_ru": "Ретро семидесятых",
+    "name_en": "1970s Retro",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "1970s retro graphic style, harvest gold and burnt orange palette, sunburst and stripe motifs, thick rounded shapes, screen-printed flatness"
+  },
+  {
+    "id": "eighties-arcade",
+    "name_ru": "Аркадный плакат восьмидесятых",
+    "name_en": "1980s Arcade Poster",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "1980s arcade cabinet airbrush illustration, luminous electric violet edges, lightning strokes, blocky chrome arcade controls framing the scene, star field, dramatic hot pink highlights and blue glow"
+  },
+  {
+    "id": "nineties-grunge",
+    "name_ru": "Гранж девяностых",
+    "name_en": "1990s Grunge",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "1990s grunge photocopied music flyer, coarse high contrast black toner on crumpled dirty lime paper, torn edges held by black electrical tape, ink smears, no letters"
+  },
+  {
+    "id": "frutiger-aero",
+    "name_ru": "Frutiger Aero",
+    "name_en": "Frutiger Aero",
+    "category": "Aesthetics & Subcultures",
+    "category_ru": "Эстетики и субкультуры",
+    "prompt": "Frutiger Aero early 2000s glossy photomontage, bright green grass hills and saturated sky blue, floating clear water bubbles and miniature tropical fish, curved glass reflections and star glints"
+  }
+]

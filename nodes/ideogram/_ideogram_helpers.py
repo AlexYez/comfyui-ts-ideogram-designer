@@ -231,7 +231,7 @@ def _apply_case(text: str, case: str) -> str:
 # --------------------------------------------------------------------------- #
 # desc composition for text blocks
 # --------------------------------------------------------------------------- #
-_WEIGHT_PHRASE = {"Thin": "thin light weight", "Bold": "bold weight"}
+_WEIGHT_PHRASE = {"Thin": "fine, thin strokes", "Bold": "bold weight"}
 _CASE_PHRASE = {"UPPERCASE": "all uppercase", "Title": "title case"}
 def _size_phrase_from_rect(rect) -> str:
     """Size derived from the DRAWN block height (mirrors JS sizePhraseFromRect)."""
@@ -286,7 +286,9 @@ def compose_text_desc(block: dict, fonts_by_id: dict[str, dict] | None = None) -
     slots.append(_size_phrase_from_rect(block.get("rect")))
 
     color = norm_hex(block.get("color"))
-    if color:
+    if color == "#FFFFFF" and not font_desc and block.get("font_preset_id") == "grotesque_black":
+        slots.append("pure white lettering (#FFFFFF), uniform white fill")
+    elif color:
         slots.append(f"{color} colored letters")
 
     legibility = block.get("legibility")
@@ -464,6 +466,23 @@ def auto_high_level_description(elements: list[dict], style: dict | None) -> str
     return ""
 
 
+def character_groups(settings, blocks):
+    """Group references by person and keep their original, one-based image slots."""
+    groups = {}
+    object_ids = {block.get("id") for block in blocks if block.get("type") == "obj"}
+    separate = settings.get("separateCharacters")
+    for slot, photo in enumerate(settings.get("characterReferences") or [], 1):
+        key = photo.get("characterId") or (slot if separate else 0)
+        if key not in groups:
+            groups[key] = {"slots": [], "layoutBlock": None, "number": photo.get("characterNumber") or len(groups) + 1}
+        group = groups[key]
+        group["slots"].append(slot)
+        binding = photo.get("layoutBlock")
+        if not group["layoutBlock"] and binding and binding in object_ids:
+            group["layoutBlock"] = binding
+    return list(groups.values())
+
+
 def build_caption(design_json: str) -> tuple[str, str]:
     """Parse the editor state and return (compact_json_caption, aspect_ratio)."""
     aspect = DEFAULT_ASPECT_RATIO
@@ -488,17 +507,26 @@ def build_caption(design_json: str) -> tuple[str, str]:
             elements.append(element)
 
     background = str(design.get("background") or "").strip()
+    if not background and not design.get("background_explicit") and (design.get("hld_stale") is True or (
+        design.get("hld_template_prompt") and design.get("high_level_description") == design["hld_template_prompt"]
+    )):
+        background = str(design.get("hld_template_background") or "").strip()
     # Fold the user's background colors into the background prose.
     bg_pal = clean_palette(design.get("background_palette"), ELEMENT_PALETTE_CAP)
     if bg_pal:
         hint = "dominant colors " + ", ".join(bg_pal)
-        background = f"{background}, {hint}" if background else hint
+        background = f"{background.rstrip('.')}, {hint}" if background else hint
 
+    designer = (design.get("studio") or {}).get("modeSettings", {}).get("designer") or {}
     hld = str(design.get("high_level_description") or "").strip()
-    if hld and design.get("hld_stale") is True:
+    if (design.get("hld_stale") and not design.get("separate_scene")
+            and hld in ("", design.get("hld_template_background"), design.get("hld_template_prompt"), design.get("hld_brief_v"))):
         # The idea's sentence describes layers that were deleted or rewritten.
-        hld = auto_high_level_description(elements, design.get("style"))
+        hld = auto_high_level_description(elements, None if designer.get("imageStyle") else design.get("style"))
     style_description = _build_style_description(design.get("style"))
+    if designer.get("imageStyle"):
+        from ._image_styles import style_prompt, styled_description
+        style_description = styled_description(style_prompt(designer), style_description)
 
     # Nothing meaningful designed yet -> emit empty string (downstream no-op).
     # Includes style so a style-only design isn't silently dropped.
@@ -518,13 +546,18 @@ def build_caption(design_json: str) -> tuple[str, str]:
     # Omit empty background / elements (and the whole block when both are empty)
     # rather than leaking "background":"" / "elements":[] into the prompt.
     comp: dict = {}
-    if background:
+    if background or "hld_template_prompt" in design:
         comp["background"] = background
-    if elements:
+    if elements or "hld_template_prompt" in design:
         comp["elements"] = elements
     if comp:
         caption["compositional_deconstruction"] = comp
 
+    if __package__:
+        from ._layout_prompt import prepare_scene
+    else:
+        from _layout_prompt import prepare_scene
+    prepare_scene(caption, design)
     serialized = json.dumps(caption, separators=(",", ":"), ensure_ascii=False)
     return serialized, aspect
 
@@ -717,7 +750,9 @@ def register_routes() -> None:
 
     @routes.get("/ts_ideogram_studio/presets")
     async def _presets(_request):
+        from ._image_styles import style_catalog
         return web.json_response({
+            **style_catalog(),
             "layouts": load_layouts(), "styles": load_styles(), "fonts": load_fonts(),
             "aspect_ratios": ASPECT_RATIOS, "default_aspect_ratio": DEFAULT_ASPECT_RATIO,
         })
@@ -844,7 +879,7 @@ def _self_test() -> None:
     check("text element key order", list(t0.keys()) == ["type", "bbox", "text", "desc", "color_palette"])
     check("bbox y-first in element", t0["bbox"] == frac_to_bbox(0.04, 0.12, 0.5, 0.3))
     check("cyrillic hint in desc", "Cyrillic script" in t0["desc"])
-    check("desc snippet is first slot", t0["desc"].startswith("bold grotesque sans-serif"))
+    check("desc snippet is first slot", t0["desc"].startswith(_fonts_by_id()["grotesque_black"]["desc_snippet"]))
     check("size derived from drawn rect (h=0.3 -> hero)", "huge dominant hero headline" in t0["desc"])
     check("outline color folded into desc", "with a #000000 outline" in t0["desc"])
     check("plate color folded into desc", "on a solid #101010 color block behind the text" in t0["desc"])

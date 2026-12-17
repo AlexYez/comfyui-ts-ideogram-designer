@@ -1,8 +1,11 @@
+import {artworkId} from "./_template_scenes.js";
 import { LAYOUT_BRIEFS, localizedDesc, localizedName } from "./_ideogram_shared.js";
+import {studioLocale, studioText} from "./_studio_locale.js";
+import {templateAspect} from "./_layout_format.js";
 
 const sections = [
     ["logos", "Логотипы", "Logos", ["logo", "logo_emblem", "logo_mascot"]],
-    ["commerce", "Маркетинг", "Marketing", ["ad_poster", "web_banner", "social_post", "product_card", "packaging_label", "food_typography_ad"]],
+    ["commerce", "Маркетинг", "Marketing", ["ad_poster", "ad_mockup", "web_banner", "social_post", "product_card", "packaging_label", "food_typography_ad"]],
     ["posters", "Постеры", "Posters", ["cultural_poster", "ad_poster", "youtube_thumbnail", "material_typography", "food_typography_ad"]],
     ["media", "Медиа", "Media", ["youtube_thumbnail", "social_post", "web_banner", "music_cover", "book_cover"]],
     ["identity", "Айдентика", "Identity", ["logo", "logo_emblem", "logo_mascot", "merch_print"]],
@@ -10,17 +13,41 @@ const sections = [
 ];
 const sectionIds = new Map(sections.map(([group, , , ids]) => [group, new Set(ids)]));
 const builtins = new Set(sections.flatMap(([, , , ids]) => ids));
+// Keep artwork IDs stable for previously saved designs. Only offer reviewed
+// images with legible copy in the picker.
+const excludedPreviews = new Set([
+    "food_typography_ad-06", "food_typography_ad-07", "food_typography_ad-10",
+    "logo_mascot", "logo_mascot-02", "logo_mascot-03", "logo_mascot-04",
+    "logo_mascot-05", "logo_mascot-06", "logo_mascot-07", "logo_mascot-08",
+    "logo_mascot-09", "logo_mascot-10",
+    "packaging_label", "packaging_label-03", "packaging_label-04", "packaging_label-05",
+    "packaging_label-06", "packaging_label-08", "packaging_label-09", "packaging_label-10",
+    "product_card-02", "product_card-08", "web_banner-05", "web_banner-07",
+    "web_banner-10", "youtube_thumbnail",
+]);
+function catalogVariants(layoutId) {
+    return (LAYOUT_BRIEFS[layoutId] || [null]).map((brief, index) => {
+        const id = artworkId(layoutId, brief, index);
+        return {brief, id};
+    }).filter(({id}) => !excludedPreviews.has(id));
+}
 function inGroup(id, group) {
     return group === "all" || (group === "custom" ? !builtins.has(id) : sectionIds.get(group)?.has(id));
 }
 
 export function catalogArtwork(id) {
-    return new URL("./template-previews/" + encodeURIComponent(id) + ".webp", import.meta.url).href
-        + (id.startsWith("youtube_thumbnail") ? "?art=video-covers-20261210" : "");
+    const url = new URL("./template-previews/" + encodeURIComponent(id) + ".webp", import.meta.url);
+    if (id.startsWith("youtube_thumbnail")) url.searchParams.set("art", "video-covers-20261210");
+    else if (id === "web_banner-04" || /^(product_card|music_cover|book_cover|material_typography)(-\d+)?$/.test(id))
+        url.searchParams.set("art", "typesetting-2");
+    return url.href;
 }
 
-export function openTemplateLibrary(host, layouts, activeId, activeBrief, language, apply) {
+export function openTemplateLibrary(host, state, layouts, activeId, activeBrief, language, apply) {
+    language = studioLocale(language);
     const ru = language === "ru";
+    const tr = key => studioText(language, key);
+    const pluralRules = new Intl.PluralRules(language);
     const dialog = document.createElement("dialog");
     dialog.className = "studio-library";
     function add(parent, tag, cls, text) {
@@ -31,26 +58,31 @@ export function openTemplateLibrary(host, layouts, activeId, activeBrief, langua
         return node;
     }
     const header = add(dialog, "header", "library-header");
-    const title = ru ? "Каталог шаблонов" : "Template library";
+    const title = tr("templateLibrary");
     dialog.setAttribute("aria-label", title);
     const heading = add(header, "h2", "", title);
     const search = add(header, "input", "library-search");
     search.type = "search";
-    search.placeholder = ru ? "Найти шаблон…" : "Find a template…";
-    search.setAttribute("aria-label", search.placeholder);
     const close = add(header, "button", "library-close", "×");
-    close.ariaLabel = ru ? "Закрыть" : "Close";
-    close.onclick = () => dialog.close();
+    close.ariaLabel = tr("close");
+    close.onclick = () => { remember(); dialog.close(); };
+    dialog.oncancel = remember;
     const filters = add(dialog, "nav", "library-filters");
-    filters.ariaLabel = ru ? "Категории" : "Categories";
+    filters.ariaLabel = tr("categories");
     const grid = add(dialog, "div", "library-grid");
-    const empty = add(dialog, "p", "library-empty", ru ? "По вашему запросу нет шаблонов" : "No matching templates");
-    let group = "all";
+    const empty = add(dialog, "p", "library-empty", tr("noTemplates"));
+    let group = state.group || "all";
     const breadcrumb = add(dialog, "nav", "library-breadcrumb");
     dialog.insertBefore(breadcrumb, grid);
-    const back = add(breadcrumb, "button", "ts-ui-btn", ru ? "‹ Все разделы" : "‹ All sections");
+    const back = add(breadcrumb, "button", "ts-ui-btn", "‹ " + tr("allSections"));
     const format = add(breadcrumb, "small", "");
-    let section = null, rootQuery = "", rootScroll = 0;
+    let section = layouts.find(layout => layout.id === state.section) || null;
+    let rootQuery = state.rootQuery || "", rootScroll = state.rootScroll || 0;
+    search.value = section || !state.section ? state.query || "" : rootQuery;
+    const cards = new Map();
+    function remember() {
+        Object.assign(state, {group, section:section?.id, rootQuery, rootScroll, query:search.value, scroll:grid.scrollTop});
+    }
     function openSection(layout) {
         rootQuery = search.value;
         rootScroll = grid.scrollTop;
@@ -75,12 +107,18 @@ export function openTemplateLibrary(host, layouts, activeId, activeBrief, langua
         heading.textContent = section ? localizedName(section, language) : title;
         filters.hidden = !!section;
         breadcrumb.hidden = !section;
-        search.placeholder = section ? (ru ? "Найти вариант…" : "Find a variant…") : (ru ? "Найти раздел…" : "Find a section…");
+        search.placeholder = tr(section ? "findVariant" : "findSection");
         search.ariaLabel = search.placeholder;
         dialog.ariaLabel = heading.textContent;
-        if (section) format.textContent = (section.aspect_ratio || "").replace("x", ":");
+        if (section) format.textContent = (templateAspect(section) || "").replace("x", ":");
         function card(id, name, subtitle, description, selected, hasPreview, action) {
+            const key = (section ? "variant:" : "section:") + id;
+            if (cards.has(key)) {
+                fragment.append(cards.get(key));
+                return;
+            }
             const b = add(fragment, "button", "library-card");
+            cards.set(key, b);
             b.type = "button";
             b.dataset.id = id;
             b.title = description || name;
@@ -91,6 +129,7 @@ export function openTemplateLibrary(host, layouts, activeId, activeBrief, langua
                 const img = add(artwork, "img", "");
                 img.alt = "";
                 img.decoding = "async";
+                img.loading = "lazy";
                 const asset = section ? id : id + "-cover";
                 img.src = catalogArtwork(asset);
             } else artwork.textContent = name;
@@ -101,15 +140,13 @@ export function openTemplateLibrary(host, layouts, activeId, activeBrief, langua
             b.onclick = action;
         }
         if (section) {
-            const entries = LAYOUT_BRIEFS[section.id] || [null];
-            const ordered = Array.from(entries.entries()).sort((a, b) => Number(!!b[1]?.sectionCover) - Number(!!a[1]?.sectionCover));
-            ordered.forEach(([i, brief]) => {
+            const ordered = catalogVariants(section.id).sort((a, b) => Number(!!b.brief?.sectionCover) - Number(!!a.brief?.sectionCover));
+            ordered.forEach(({id, brief}) => {
                 const name = brief?.[language] || brief?.en || localizedName(section, language);
                 if (![name, brief?.en, brief?.ru].join(" ").toLocaleLowerCase().includes(query)) return;
-                const id = brief?.sectionCover ? section.id + "-cover" : i === 0 ? section.id : section.id + "-" + String(i + 1).padStart(2, "0");
                 const sample = brief?.texts?.map(t => t[language] || t.en).filter(Boolean).join(" · ");
                 card(id, name, "", sample || name, section.id === activeId && activeBrief === brief?.v,
-                    builtins.has(section.id), () => { dialog.close(); apply(section, brief, builtins.has(section.id) ? id : null); });
+                    builtins.has(section.id), () => { remember(); dialog.close(); apply(section, brief, builtins.has(section.id) ? id : null); });
             });
         } else {
             for (const layout of layouts) {
@@ -117,8 +154,9 @@ export function openTemplateLibrary(host, layouts, activeId, activeBrief, langua
                 const name = localizedName(layout, language);
                 const index = [layout.name_ru, layout.name_en, layout.id, layout.desc_ru, layout.desc_en];
                 if (!index.join(" ").toLocaleLowerCase().includes(query)) continue;
-                const count = LAYOUT_BRIEFS[layout.id]?.length || 1;
-                const label = ru ? (count === 1 ? "вариант" : "вариантов") : (count === 1 ? "variant" : "variants");
+                const count = catalogVariants(layout.id).length;
+                const plural = pluralRules.select(count);
+                const label = ru ? ({one:"вариант", few:"варианта"}[plural] || "вариантов") : (plural === "one" ? "variant" : "variants");
                 card(layout.id, name, count + " " + label, localizedDesc(layout, language), layout.id === activeId,
                     builtins.has(layout.id), () => openSection(layout));
             }
@@ -139,5 +177,8 @@ export function openTemplateLibrary(host, layouts, activeId, activeBrief, langua
     host.append(dialog);
     render();
     dialog.showModal();
-    search.focus();
+    search.focus({preventScroll:true});
+    grid.scrollTop = state.scroll || 0;
+    const currentCard = grid.querySelector('.library-card[aria-pressed="true"]');
+    if (currentCard && state.scroll == null) currentCard.scrollIntoView({block:"nearest"});
 }

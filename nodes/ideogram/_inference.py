@@ -2,9 +2,15 @@
 
 import json
 import math
+import re
+from collections import OrderedDict
+from contextlib import contextmanager
 from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
+from threading import Lock
 from uuid import uuid4
+from weakref import ref
 
 import folder_paths
 import comfy.sample
@@ -13,7 +19,10 @@ import comfy.model_management
 import latent_preview
 import numpy as np
 import torch
+from ._image_styles import apply_style, style_prompt
 from PIL import Image, ImageDraw, ImageOps
+from PIL.PngImagePlugin import PngInfo
+from comfy.cli_args import args
 from scipy.ndimage import distance_transform_edt
 from comfy.utils import common_upscale
 from comfy_extras.nodes_custom_sampler import (
@@ -28,13 +37,23 @@ from comfy_extras.nodes_ideogram4 import (
     Ideogram46Snapback,
     ideogram4_sigmas,
 )
+from comfy_extras.nodes_mask import ImageCompositeMasked
+from ._quality import sampling_profile
+from ._layout_prompt import LAYOUT_SYSTEM, refine_layout
+
+from ._ideogram_helpers import character_groups, frac_to_bbox
 
 
-def load_asset(ref):
+def asset_path(ref):
     root = Path(folder_paths.get_input_directory()).resolve()
     path = (root / ref.get("subfolder", "") / ref["filename"]).resolve()
     if not path.is_relative_to(root) or ref.get("type", "input") != "input":
         raise ValueError("Expected an uploaded input image.")
+    return path
+
+
+def load_asset(ref):
+    path = asset_path(ref)
     with Image.open(path) as im:
         im = ImageOps.exif_transpose(im)
         im = im.convert(
@@ -53,6 +72,7 @@ def resize(image, w, h):
 
 REFERENCE_LEVELS = (0.5, 1, 2, 4, 16)
 REFERENCE_TOKEN_LIMIT = 20480
+MAX_REFERENCE_IMAGES = 5
 
 
 def reference_sizes(sizes, level):
@@ -98,19 +118,17 @@ def brush_mask(strokes, w, h):
     return torch.from_numpy(np.asarray(mask).copy()).bool()[None, :, :, None]
 
 
-def edit_edge_masks(selection, pixels_per_model_pixel):
-    """Sample past the brush edge, but feather the composite only on its inside."""
+def edit_feather(selection, pixels_per_model_pixel):
+    """Keep the original pixels beyond the brush selection."""
     selected = selection[0, ..., 0].cpu().numpy()
     if selected.all():
-        return selection[..., 0].float(), selection.float()
+        return selection[..., 0].float()
     inside = distance_transform_edt(selected)
-    guard = max(2, math.ceil(32 * pixels_per_model_pixel))
-    sampling = distance_transform_edt(~selected) <= guard
-    feather = min(max(3, guard), 24, inside.max())
+    feather = min(max(3, math.ceil(32 * pixels_per_model_pixel)), 24, inside.max())
     # Keep one-pixel strokes visible while smoothly protecting larger boundaries.
     t = np.clip((inside - .5) / max(.5, feather - .5), 0, 1)
     alpha = (t*t*(3 - 2*t)).astype(np.float32)
-    return torch.from_numpy(sampling).float()[None], torch.from_numpy(alpha)[None, ..., None]
+    return torch.from_numpy(alpha)[None]
 
 
 LAYOUT_SYSTEM_PROMPT = (
@@ -209,7 +227,74 @@ def layout_reference(blocks, width, height):
     return torch.from_numpy(np.array(canvas)).float().unsqueeze(0) / 255
 
 
-def enhance_prompt(clip, prompt, seed, width, height, refs):
+_MAGIC_PROMPT_CACHE_SIZE = 32
+_magic_prompt_cache = OrderedDict()
+_magic_prompt_cache_lock = Lock()
+_portrait_cache = OrderedDict()
+_reference_cache = OrderedDict()
+_reference_cache_limit = 96 * 1024 * 1024
+_reference_lock = Lock()
+
+
+def prepare_references(inputs, photos, level):
+    """Cache only resized CPU images. Recompute the size budget for every set."""
+    sizes = [(im.shape[2], im.shape[1]) for im in inputs]
+    sources = []
+    for photo in photos:
+        path = asset_path(photo)
+        stat = path.stat()
+        with Image.open(path) as im:
+            w, h = im.size
+            if im.getexif().get(274) in (5, 6, 7, 8):
+                w, h = h, w
+        sizes.append((w, h))
+        sources.append((path, stat.st_mtime_ns, stat.st_size, stat.st_ino))
+    plan = reference_sizes(sizes, level)
+    result = [resize(im[..., :3], *size) for im, size in zip(inputs, plan)]
+    for photo, source, size in zip(photos, sources, plan[len(inputs):]):
+        key = (source, size)
+        with _reference_lock:
+            cached = _reference_cache.get(key)
+            if cached is not None:
+                _reference_cache.move_to_end(key)
+        if cached is None:
+            cached = resize(load_asset(photo)[..., :3], *size).contiguous()
+            if cached.nbytes <= _reference_cache_limit:
+                with _reference_lock:
+                    _reference_cache[key] = cached
+                    while sum(t.nbytes for t in _reference_cache.values()) > _reference_cache_limit:
+                        _reference_cache.popitem(last=False)
+        result.append(cached)
+    return result
+
+
+def reference_fingerprint(image):
+    pixels = image.detach().cpu().contiguous().view(torch.uint8).numpy()
+    return tuple(image.shape), image.dtype, sha256(memoryview(pixels)).digest()
+
+
+def enhance_prompt(clip, prompt, seed, width, height, refs, *, mode):
+    # The lock controls seed selection only. An unlocked run can be locked
+    # afterwards and reused with a different diffusion profile.
+    fingerprints = tuple(reference_fingerprint(image) for image in refs)
+    key = (id(clip), mode, prompt, seed, width, height, fingerprints)
+    with _magic_prompt_cache_lock:
+        cached = _magic_prompt_cache.get(key)
+        if cached is not None and cached[0]() is clip:
+            _magic_prompt_cache.move_to_end(key)
+            return cached[1]
+
+    caption = _run_magic_prompt(clip, prompt, seed, width, height, refs)
+    with _magic_prompt_cache_lock:
+        _magic_prompt_cache[key] = (ref(clip), caption)
+        _magic_prompt_cache.move_to_end(key)
+        if len(_magic_prompt_cache) > _MAGIC_PROMPT_CACHE_SIZE:
+            _magic_prompt_cache.popitem(last=False)
+    return caption
+
+
+@contextmanager
+def prompt_progress(limit, passes):
     from time import monotonic
     from comfy.text_encoders.token_stream import stream_generated_tokens
     from comfy_execution.utils import get_executing_context
@@ -217,7 +302,6 @@ def enhance_prompt(clip, prompt, seed, width, height, refs):
 
     context = get_executing_context()
     server = PromptServer.instance
-    limit = 2048
     phase, previous, next_update = 1, 0, 0.0
 
     def publish(ids):
@@ -231,25 +315,335 @@ def enhance_prompt(clip, prompt, seed, width, height, refs):
         if context and now >= next_update:
             server.send_sync("ts_ideogram_magic_progress", {
                 "prompt_id": context.prompt_id, "node": context.node_id, "tokens": count,
-                "limit": limit, "pass": phase, "passes": 1 if refs else 2,
+                "limit": limit, "pass": phase, "passes": passes,
             }, server.client_id)
             next_update = now + .1
 
     publish([])
     with stream_generated_tokens(publish):
+        yield
+
+
+# English "blue" covers two distinct Russian colours. Resolve only an
+# unambiguous light-blue request, without rewriting copy or rerolling the scene.
+_LIGHT_BLUE = re.compile(r"(?<!-)\bголуб(?:ой|ая|ое|ую|ые|ого|ому|ым|ом|ых|ыми|ою)\b(?!-)", re.I)
+_OTHER_BLUE = re.compile(r"\b(?:син(?:ий|яя|ее|ие|юю|его|ему|им|ем|ей|их|ими)|кобальт\w*|индиго|blue|navy|cobalt)\b|#[0-9a-f]{6}", re.I)
+_BLUE_TRANSLATION = re.compile(r"\b(?:cobalt|deep|navy|dark|royal|midnight)[ -]blue\b", re.I)
+
+
+def preserve_shade(prompt, enhanced):
+    if prompt.lstrip().startswith("{") or not _LIGHT_BLUE.search(prompt):
+        return enhanced
+    prose = re.sub(r""""[^"]*"|«[^»]*»|“[^”]*”|‘[^’]*’|'[^']*'""", "", prompt)
+    if not _LIGHT_BLUE.search(prose) or _OTHER_BLUE.search(prose):
+        return enhanced
+    caption = json.loads(enhanced)
+    comp = caption.get("compositional_deconstruction", {})
+    fields = [(caption, "high_level_description"), (comp, "background")]
+    fields.extend((element, "desc") for element in comp.get("elements", []) if element.get("type") == "obj")
+    for item, field in fields:
+        if isinstance(item.get(field), str):
+            item[field] = _BLUE_TRANSLATION.sub("light sky blue", item[field])
+    return json.dumps(caption, ensure_ascii=False, separators=(",", ":"))
+
+
+def _run_magic_prompt(clip, prompt, seed, width, height, refs):
+    limit = 2048
+    with prompt_progress(limit, 1 if refs else 2):
         return Ideogram46MagicPrompt.execute(
             clip, prompt, seed, width, height, max_length=limit,
             images={f"image{i + 1}": img[..., :3] for i, img in enumerate(refs)},
         )[0]
 
 
+def ordered_portraits(photos, prompt, offset, designer=False):
+    """Keep alternate views together while preserving stored image links."""
+    order = {}
+    for index, photo in enumerate(photos):
+        order.setdefault(photo.get("characterId") or index, []).append(index)
+    indices = [index for batch in order.values() for index in batch]
+    if indices == list(range(len(photos))):
+        return photos, prompt
+    slots = {old + offset + 1: new + offset + 1 for new, old in enumerate(indices)}
+
+    def remap(match):
+        slot = int(match[1])
+        return f"image {slots.get(slot, slot)}"
+
+    if designer:
+        layout = json.loads(prompt)
+        if "high_level_description" in layout:
+            layout["high_level_description"] = re.sub(r"\bimage ([1-5])\b", remap, layout["high_level_description"], flags=re.I)
+        prompt = json.dumps(layout, ensure_ascii=False)
+    else:
+        prompt = re.sub(r"\bimage ([1-5])\b", remap, prompt, flags=re.I)
+    return [photos[index] for index in indices], prompt
+
+
+def portrait_labels(clip, groups, refs, offset):
+    """Disambiguate different people without inferring wardrobe or scene."""
+    if len(groups) < 2:
+        return {}
+    labels = {}
+    for group in groups:
+        image = refs[group["slots"][0] - 1 + offset]
+        h, w = image.shape[1:3]
+        scale = min(1, 448 / max(w, h))
+        thumb = resize(image, round(w * scale), round(h * scale))
+        key = (id(clip), reference_fingerprint(thumb))
+        with _reference_lock:
+            cached = _portrait_cache.get(key)
+            if cached is not None and cached[0]() is clip:
+                _portrait_cache.move_to_end(key)
+                labels[group["number"]] = cached[1]
+                continue
+        tokens = clip.tokenize(
+            "Describe the main person using a short noun phrase in English, such as "
+            "'blonde woman' or 'bearded man'. Use hair or facial features only. No articles or punctuation.",
+            system_prompt="Return only two to six words identifying the visible subject.",
+            images=[thumb], min_length=1, thinking=False,
+        )
+        answer = clip.decode(clip.generate(tokens, do_sample=False, max_length=20)).split("</think>")[-1]
+        label = re.sub(r"^(the|an?) ", "", answer.strip(" \n.\"'").lower())
+        if re.fullmatch(r"[a-z-]+(?: [a-z-]+){0,5}", label):
+            labels[group["number"]] = label
+            with _reference_lock:
+                _portrait_cache[key] = (ref(clip), label)
+                if len(_portrait_cache) > 64:
+                    _portrait_cache.popitem(last=False)
+    return labels
+
+
+def enhance_layout_layers(clip, layout, seed, mockup, groups=(), refs=(), offset=0):
+    portraits = {}
+    if not mockup and len(groups) > 1:
+        for group in groups:
+            image = refs[group["slots"][0] - 1 + offset]
+            h, w = image.shape[1:3]
+            scale = min(1, 448 / max(w, h))
+            portraits[group["number"]] = resize(image, round(w * scale), round(h * scale))
+
+    def generate(text):
+        images = list(portraits.values())
+        key = (id(clip), "layout", text, seed, tuple(map(reference_fingerprint, images)))
+        with _magic_prompt_cache_lock:
+            cached = _magic_prompt_cache.get(key)
+            if cached and cached[0]() is clip:
+                _magic_prompt_cache.move_to_end(key)
+                return cached[1]
+        tokens = clip.tokenize(text, system_prompt=LAYOUT_SYSTEM, images=images,
+                               min_length=1, thinking=False)
+        limit = min(8192, max(2048, len(text) + 256))
+        with prompt_progress(limit, 1):
+            answer = clip.decode(clip.generate(tokens, do_sample=False, seed=seed, max_length=limit)).split("</think>")[-1]
+        with _magic_prompt_cache_lock:
+            _magic_prompt_cache[key] = (ref(clip), answer)
+            if len(_magic_prompt_cache) > _MAGIC_PROMPT_CACHE_SIZE:
+                _magic_prompt_cache.popitem(last=False)
+        return answer
+
+    return refine_layout(layout, generate, mockup, portraits)
+
+
+def reference_layout_instruction(layout, settings, blocks, photo_count, has_guide, labels=None):
+    groups = character_groups(settings, blocks)
+    artwork = next((b for b in blocks if b.get("role") == "mockup_art" and b.get("rect")), None)
+    print_group = groups[0] if artwork and groups else None
+    labels = labels or {}
+    regions = {block["id"]: block["rect"] for block in blocks if block.get("id") and block.get("rect")}
+    offset = int(has_guide)
+    composition = layout.get("compositional_deconstruction", {})
+    elements = composition.get("elements", [])
+    bound_elements = set()
+    # Distinct layers can share a rectangle. Match each emitted object once in layer order.
+    by_block = {}
+    unassigned = [e for e in elements if e.get("type") == "obj"]
+    for block in blocks:
+        rect = block.get("rect")
+        if not rect or (block.get("type") != "obj" and not block.get("visual_only")):
+            continue
+        box = frac_to_bbox(rect["x"], rect["y"], rect["w"], rect["h"])
+        match = next((i for i, e in enumerate(unassigned) if e.get("bbox") == box), None)
+        if match is not None:
+            by_block[block.get("id")] = unassigned.pop(match)
+    changes = []
+
+    def portrait_reference(match):
+        slot = int(match[1])
+        return f"image {slot + offset}" if slot <= photo_count else match[0]
+
+    brief = re.sub(r"\bimage ([1-5])\b", portrait_reference, layout.get("high_level_description", ""), flags=re.IGNORECASE)
+    character_labels = {}
+    for group in groups:
+        images = " and ".join(f"image {slot + offset}" for slot in group["slots"])
+        subject = labels.get(group["number"], "person")
+        character_labels[str(group["number"])] = images if print_group else f"the {subject} from {images}"
+
+    def character_reference(match):
+        return character_labels.get(match[1], match[0])
+
+    brief = re.sub(r"@(?:character|персонаж) (\d+)\b", character_reference, brief, flags=re.IGNORECASE)
+    if has_guide:
+        changes.append({"type": "layout_reference", "desc": "Use image 1 as the spatial guide for the new composition."})
+    if composition.get("background"):
+        changes.append({"type": "background_variation", "desc": "Set the background to " + composition["background"]})
+    preserved = []
+    for index, group in enumerate(groups, 1):
+        subject = character_labels[str(group["number"])]
+        if print_group:
+            rect = artwork["rect"]
+            box = frac_to_bbox(rect["x"], rect["y"], rect["w"], rect["h"])
+            bound_elements.add(id(by_block.get(artwork.get("id"))))
+            changes.append({"type": "object_add", "desc": f"Fit the entire picture from {subject} onto the advertising surface {layout_position(box)}, edge to edge, as a flat print or screen image."})
+            preserved.append({"type": "object_preservation", "desc": f"Keep the original composition, product shape, colors, logos and all lettering of {subject} intact."})
+            continue
+        line = f"Place {subject}"
+        preserved.append({"type": "character_reference:character_same",
+                          "desc": f"Preserve the distinctive facial features of {subject}."})
+        rect = regions.get(group["layoutBlock"])
+        if rect:
+            box = frac_to_bbox(rect["x"], rect["y"], rect["w"], rect["h"])
+            line += " " + layout_position(box) + "."
+            element = by_block.get(group["layoutBlock"])
+            if element:
+                line += " " + element["desc"].rstrip(". ") + ". Follow the requested clothing, pose and lighting. Keep the original hair color unless explicitly changed. Colored lighting affects highlights only."
+                bound_elements.add(id(element))
+        elif len(groups) > 1:
+            x = round((index - 0.5) * 1000 / len(groups))
+            line += " " + layout_position([500, x, 500, x]) + "."
+        else:
+            line += " in the scene."
+        changes.append({"type": "character_reference:character_modify", "desc": line})
+    for element in elements:
+        box = element.get("bbox", [])
+        if id(element) in bound_elements:
+            continue
+        position = " " + layout_position(box) if box else ""
+        if element["type"] == "text":
+            changes.append({"type": "text_add", "desc": f'Add "{element["text"]}"{position}, {element["desc"]}.'})
+        else:
+            changes.append({"type": "object_add", "desc": f'Render this layer once{position}: {element["desc"]}'})
+    style = layout.get("style_description", {})
+    style_text = ", ".join(value for value in (
+        style.get("medium"), style.get("aesthetics"), style.get("lighting"), style.get("photo") or style.get("art_style"),
+    ) if value)
+    style_changes = [{"type": "style_transfer", "desc": "Use " + style_text}] if style_text else []
+    if style.get("color_palette") and not print_group:
+        style_changes.append({"type": "color_palette", "desc": "Use " + ", ".join(style["color_palette"])})
+    if print_group:
+        summary = f"Photograph a realistic advertising mockup displaying {character_labels[str(print_group['number'])]} exactly once. Change only the surroundings."
+    elif groups:
+        count = "exactly one person" if len(groups) == 1 else f"exactly {len(groups)} distinct people, each appearing once"
+        summary = f"Create a new composition with {count}, using the assigned portraits for facial identity only."
+    else:
+        summary = "Create a new composition using image 1 as the spatial guide."
+    text_boxes = [e["bbox"] for e in elements if e.get("type") == "text" and e.get("bbox")]
+    if text_boxes and not print_group:
+        # Reserve a shared header or footer only when all copy fits there.
+        if max(box[2] for box in text_boxes) <= 400:
+            summary += " Reserve the top of the composition for all lettering, above the main subjects."
+        elif min(box[0] for box in text_boxes) >= 600:
+            summary += " Reserve the bottom of the composition for all lettering, below the main subjects."
+    return {
+        "high_level_instruction": f"{summary} {brief}".strip(),
+        "content_change_instructions": changes,
+        "content_that_stay_the_same": preserved,
+        "style_change_instructions": style_changes,
+        "style_that_stay_the_same": [],
+    }
+
+
+def layout_position(box):
+    top, left, bottom, right = box
+    x, y = round((left + right) / 20), round((top + bottom) / 20)
+    horizontal = "left" if x < 42 else "right" if x > 58 else "center"
+    vertical = "top" if y < 38 else "bottom" if y > 62 else "middle"
+    if vertical == "middle":
+        anchor = "in the center" if horizontal == "center" else f"on the viewer's {horizontal}"
+    else:
+        anchor = f"at the {vertical} {horizontal}"
+    position = f"{anchor}, centered {x}% across and {y}% down the canvas"
+    if right > left and bottom > top:
+        position += f", filling a region {round((right-left)/10)}% wide and {round((bottom-top)/10)}% high"
+    return position
+
+
+def resolve_photo_groups(prompt, photos, first_slot, labels=None):
+    """Resolve grouped views against the actual order passed to both encoders."""
+    groups = {}
+    for slot, photo in enumerate(photos, first_slot):
+        if photo.get("characterId") and photo.get("characterNumber"):
+            groups.setdefault(str(photo["characterNumber"]), []).append(f"image {slot}")
+    if not groups:
+        return prompt
+    names = {
+        number: "the " + (labels or {}).get(int(number), "person") + " from " + " and ".join(images)
+        for number, images in groups.items()
+    }
+    resolved = re.sub(r"@(?:character|персонаж) (\d+)\b", lambda m: names.get(m[1], m[0]), prompt, flags=re.I)
+    notes = [
+        ", ".join(images) + " show different views of the same person. Use them together for a single identity."
+        for images in groups.values() if len(images) > 1
+    ]
+    if len(groups) > 1:
+        notes.insert(0, "Show each referenced person once in a single composition.")
+        notes.extend(name.capitalize() + "." for name in names.values() if name not in resolved)
+    if notes and resolved.lstrip().startswith("{"):
+        try:
+            caption = json.loads(resolved)
+        except ValueError:
+            pass
+        else:
+            content = caption.get("instruction_caption", caption)
+            field = "high_level_instruction" if content is not caption else "high_level_description"
+            if isinstance(content, dict):
+                content[field] = "\n".join([str(content.get(field, "")), *notes]).strip()
+                return json.dumps(caption, ensure_ascii=False, separators=(",", ":"))
+    return "\n".join([resolved, *notes])
+
+
+def finish_edit(image, source, enabled, *, crop=None, mask=None, blend=None):
+    """Keep the original canvas and mask boundaries independent of Snapback."""
+    original = source.cpu()
+    if crop:
+        left, top, right, bottom = crop
+        reference = original[:, top:bottom, left:right, :3]
+    else:
+        reference = original[..., :3]
+    image = resize(image, reference.shape[2], reference.shape[1])
+    if enabled:
+        image = Ideogram46Snapback.execute(image, reference, 15, 8, 60, True, mask=mask)[0]
+    if crop:
+        # A wide dissolve across a replaced silhouette leaves a translucent
+        # outline of the old subject. Narrow it only where the pixels changed
+        # substantially. Uniform backgrounds retain the original soft blend.
+        delta = (image - reference).abs().amax(dim=-1)
+        contrast = ((delta - 0.08) / 0.24).clamp(0, 1)
+        blend = torch.lerp(blend, 1 - (1 - blend).pow(6), contrast)
+        image = ImageCompositeMasked.execute(original[..., :3], image, left, top, False, mask=blend)[0]
+    if original.shape[-1] == 4:
+        image = torch.cat((image[..., :3], original[..., 3:]), dim=-1)
+    return image
+
+
 def render(
     model, clip, magic_clip, vae, mode, prompt, source, settings, width, height, blocks,
     *, conditioning_text=None,
 ):
+    quality, steps, model_input = sampling_profile(settings)
     seed = int(settings.get("seed", 42))
     refs = []
     mask = crop = None
+    key = {"designer": "characterReferences", "edit": "references", "prompt": "promptReferences"}[mode]
+    photos, prompt = ordered_portraits(settings.get(key) or [], prompt, int(mode == "edit"), mode == "designer")
+    artwork = next((b for b in blocks if b.get("role") == "mockup_art" and b.get("rect")), None) if mode == "designer" else None
+    if artwork and photos:
+        # A mockup has one print surface. Keep other choices in the workflow only.
+        selected = next((photo for photo in photos if photo.get("layoutBlock") == artwork["id"]), photos[0])
+        photos = [selected]
+    count = len(photos) + int(mode == "edit")
+    if count > MAX_REFERENCE_IMAGES:
+        raise ValueError(f"Ideogram supports up to 5 reference images ({count} supplied, including the Edit source or layout guide).")
     if mode == "edit":
         if source is None:
             raise ValueError("Choose a source image for editing.")
@@ -269,56 +663,52 @@ def render(
                 mask = None
         ch, cw = edit_source.shape[1:3]
         width, height = dims_from_aspect_mp(f"{cw}x{ch}", settings.get("workingMP", 1.048576))
-        refs = [edit_source] + [load_asset(ref) for ref in settings.get("references", [])]
-    elif mode == "prompt":
-        refs = [load_asset(ref) for ref in settings.get("promptReferences", [])]
+        refs = [edit_source]
     if mode == "designer":
-        guide = layout_reference(blocks, width, height)
+        # A layout guide is optional; the individual portraits have priority.
+        guide = layout_reference(blocks, width, height) if count < MAX_REFERENCE_IMAGES else None
         if guide is not None:
             refs = [guide]
-    sizes = reference_sizes([(im.shape[2], im.shape[1]) for im in refs], settings.get("referenceMP", 1))
-    refs = [resize(im[..., :3], rw, rh) for im, (rw, rh) in zip(refs, sizes)]
-    if crop:
-        # Describe the requested end state before hiding the old object. A second
-        # reference must not choose a different replacement for the user.
-        tokens = clip.tokenize(prompt, images=[refs[0]], min_length=1, thinking=False,
-            system_prompt="Read the user's edit request in its original language and inspect the cropped source. "
-            "Describe in English the desired finished region as it should look after the edit. "
-            "For a replacement describe only the NEW subject, its appearance and position. "
-            "Keep requested text verbatim. Give one short photographic or graphic description, no commentary.")
-        target = clip.decode(clip.generate(tokens, do_sample=False, max_length=160)).split("</think>")[-1].strip()
-    if settings.get("enhance"):
-        if magic_clip is None:
-            raise ValueError("Connect magic_clip to use Magic Prompt.")
-        request = prompt
-        if crop:
-            request = ("Edit the selected subject in the first image. Follow the user's requested "
-                       "replacement literally. Additional images are optional visual references; "
-                       "do not substitute their subjects for the requested object. User request: " + prompt)
-        enhanced = enhance_prompt(magic_clip, request, seed, width, height, refs if mode != "designer" else [])
-        if mode == "designer":
-            layout = json.loads(prompt)
-            improved = json.loads(enhanced)
-            layout["high_level_description"] = improved.get(
-                "high_level_description", layout.get("high_level_description", "")
-            )
-            enhanced = json.dumps(layout, ensure_ascii=False)
-        if crop:
+        if photos and not prompt:
+            prompt = '{"high_level_description":"Portrait of the referenced person."}'
+    refs = prepare_references(refs, photos, settings.get("referenceMP", 1))
+    enhance = settings.get("enhance")
+    if enhance and mode != "designer" and magic_clip is None:
+        raise ValueError("Connect magic_clip to use Magic Prompt.")
+    if mode == "designer":
+        layout = json.loads(prompt or "{}")
+        settings = {**settings, "characterReferences": photos}
+        groups = character_groups(settings, blocks) if refs and not artwork else []
+        if enhance:
+            labels = enhance_layout_layers(clip, layout, seed, bool(artwork and photos),
+                                           groups, refs, int(guide is not None))
+            prompt = json.dumps(layout, ensure_ascii=False, separators=(",", ":"))
+        else:
+            labels = portrait_labels(clip, groups, refs, int(guide is not None)) if groups else {}
+    if mode == "designer" and refs:
+        instruction = reference_layout_instruction(layout, settings, blocks, len(photos), guide is not None, labels)
+        prompt = json.dumps({"instruction_caption": instruction}, ensure_ascii=False, separators=(",", ":"))
+        conditioning_text = prompt
+    elif mode in ("prompt", "edit"):
+        groups = character_groups({"characterReferences": photos, "separateCharacters": True}, [])
+        groups = [group for group in groups if photos[group["slots"][0] - 1].get("characterId")]
+        offset = int(mode == "edit")
+        labels = portrait_labels(clip, groups, refs, offset)
+        prompt = resolve_photo_groups(prompt, photos, 1 + offset, labels)
+    if enhance and mode != "designer":
+        enhanced = enhance_prompt(
+            magic_clip, prompt, seed, width, height, refs,
+            mode=mode,
+        )
+        if refs:
             instruction = json.loads(enhanced)["instruction_caption"]
-            instruction["high_level_instruction"] = "Fill the missing area of image 1: " + (target or prompt)
-            instruction["content_change_instructions"] = [{"type":"object_reference:object_add", "desc":target or prompt}]
-            enhanced = json.dumps({"instruction_caption":instruction}, ensure_ascii=False)
-        prompt = enhanced
-    elif mode == "edit":
-        edit_text = ("Fill the missing area of image 1: " + (target or prompt)) if crop else prompt
-        prompt = json.dumps({"instruction_caption":{"high_level_instruction":edit_text,
-            "content_change_instructions":[{"type":"object_reference:object_modify","desc":edit_text}]}}, ensure_ascii=False)
-    if crop:
-        local_mask = mask[:, top:bottom, left:right]
-        sampling_mask, blend = edit_edge_masks(local_mask, max(cw/width, ch/height))
-        rgb = edit_source[..., :3].cpu()
-        cutout = rgb + (0.5 - rgb) * blend
-        refs[0] = resize(cutout, *sizes[0])
+            summary = str(instruction.get("high_level_instruction") or "").strip()
+            if summary != prompt:
+                instruction["high_level_instruction"] = f"{prompt}\n{summary}".strip()
+            enhanced = json.dumps({"instruction_caption": instruction}, ensure_ascii=False, separators=(",", ":"))
+        else:
+            enhanced = preserve_shade(prompt, enhanced)
+        prompt = apply_style(enhanced, style_prompt(settings), mode)
     cond = clip.encode_from_tokens_scheduled(clip.tokenize(conditioning_text or prompt))
     if refs:
         aligned = {f"image{i}": img for i, img in enumerate(refs)}
@@ -327,10 +717,10 @@ def render(
         ).result
     latent = EmptyFlux2LatentImage.execute(width, height, 1)[0]
     if crop:
-        latent = {"samples": vae.encode(resize(cutout, width, height)), "noise_mask": sampling_mask}
+        local_mask = mask[:, top:bottom, left:right]
+        blend = edit_feather(local_mask, max(cw/width, ch/height))
         preview_base = Image.fromarray(source[0,...,:3].mul(255).round().byte().cpu().numpy())
-        preview_mask = Image.fromarray(blend[0,...,0].mul(255).round().byte().numpy())
-    steps = 4 if settings.get("preview") else 12
+        preview_mask = Image.fromarray(blend[0].mul(255).round().byte().numpy())
     sigmas = ideogram4_sigmas(steps, width, height, 1.25, 2.25, 0.25)
     guider = BasicGuider.execute(model, cond)[0]
     noise = RandomNoise.execute(seed)[0]
@@ -348,7 +738,7 @@ def render(
         # Decode the small preview on the CPU. The stock GPU preview path can
         # expose an unfinished non-blocking device-to-host copy to Pillow.
         frame = None
-        if step >= 2:
+        if step + 1 >= min(3, steps):
             preview_latent = x0[:1].detach().to(device="cpu", dtype=torch.float32)
             frame = previewer.decode_latent_to_preview_image("JPEG", preview_latent)
             if crop:
@@ -359,28 +749,54 @@ def render(
 
     samples = guider.sample(noise.generate_noise(latent), latent["samples"],
                             KSamplerSelect.execute("euler")[0], sigmas,
-                            denoise_mask=latent.get("noise_mask"), callback=report,
+                            callback=report,
                             disable_pbar=not comfy.utils.PROGRESS_BAR_ENABLED, seed=seed)
     image = vae.decode(samples.to(comfy.model_management.intermediate_device())).cpu()
     if mode == "edit":
-        original = source.cpu()
-        if crop:
-            edited = original[..., :3].clone()
-            edited[:, top:bottom, left:right] = torch.lerp(rgb, resize(image, cw, ch)[..., :3].to(rgb), blend.to(rgb))
-            image = edited
-        else:
-            image = Ideogram46Snapback.execute(resize(image, w, h), original[..., :3], 15, 8, 60, True)[0]
-        if original.shape[-1] == 4:
-            image = torch.cat((image[..., :3], original[..., 3:]), dim=-1)
-    return prompt, image
+        snapback = settings.get("snapback", True) is not False
+        image = finish_edit(image, source, snapback, crop=crop,
+                            mask=local_mask[..., 0] if crop else None,
+                            blend=blend if crop else None)
+    parameters = {
+        "seed": seed,
+        "steps": steps,
+        "quality": quality,
+        "model_input": model_input,
+        "sampler": "euler",
+        "scheduler": "Ideogram 4.6",
+        "width": image.shape[2],
+        "height": image.shape[1],
+        "sampling_width": width,
+        "sampling_height": height,
+        "mode": mode,
+        "magic_prompt": bool(settings.get("enhance")),
+    }
+    if mode == "edit":
+        parameters["snapback"] = snapback
+    if settings.get("imageStyle"):
+        parameters["image_style"] = settings["imageStyle"]
+    return prompt, image, conditioning_text or prompt, parameters
 
 
-def save_result(image):
+def save_result(image, effective_prompt, input_prompt, parameters, graph, extra_pnginfo):
     folder = Path(folder_paths.get_output_directory()) / "images" / "ideogram"
     folder.mkdir(parents=True, exist_ok=True)
     name = (
-        datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f") + "_" + uuid4().hex[:8] + ".png"
+        datetime.now().strftime("ideogram_%Y-%m-%d_%H-%M-%S_%f") + "_" + uuid4().hex[:8] + ".png"
     )
     pixels = image[0].detach().cpu().mul(255).round().clamp(0, 255).byte().numpy()
-    Image.fromarray(pixels).save(folder / name)
+    metadata = None
+    if not args.disable_metadata:
+        metadata = PngInfo()
+        if graph is not None:
+            # Keep the executable graph separate from the generation metadata.
+            # Readers treat an API graph in "prompt" as the sole seed source.
+            metadata.add_text("comfy_prompt", json.dumps(graph))
+        if extra_pnginfo and "workflow" in extra_pnginfo:
+            metadata.add_text("workflow", json.dumps(extra_pnginfo["workflow"]))
+        metadata.add_itxt("positive_prompt", effective_prompt)
+        metadata.add_itxt("ideogram_input_prompt", input_prompt)
+        metadata.add_text("seed", str(parameters["seed"]))
+        metadata.add_text("generation_parameters", json.dumps(parameters))
+    Image.fromarray(pixels).save(folder / name, pnginfo=metadata)
     return {"filename": name, "subfolder": "images/ideogram", "type": "output"}

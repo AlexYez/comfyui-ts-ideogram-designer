@@ -21,7 +21,7 @@
             "w": 0.97,
             "h": 0.92
           },
-          "desc_en": "A saturated golden yellow graphic-design tutorial banner. On the right third a smiling short-haired white Russian man, 32, trimmed beard, beige polo, points left. Across the left two thirds stack three thin wide horizontal examples: a dark stage with singers, black folded silk with a beauty portrait, black and yellow fitness strip. Red rounded play triangles and small floating white cards at the edges. Small tilted black masthead above the stack."
+          "desc_en": "Smiling white Russian man aged 32 with short hair and a trimmed beard, wearing a beige polo and pointing left."
         },
         {
           "type": "text",
@@ -69,8 +69,19 @@
       "high_level_description_en": "A punchy advertising poster with a strong headline, a centered product and a price/CTA accent.",
       "blocks": [
         { "type": "text", "role": "headline", "rect": { "x": 0.08, "y": 0.06, "w": 0.84, "h": 0.18 }, "text_en": "3 DAYS\nONLY", "text_ru": "ТОЛЬКО\n3 ДНЯ", "font_preset_id": "display_poster_sans", "weight": "Bold", "case": "UPPERCASE", "color": "#FFFFFF" },
-        { "type": "obj", "role": "product", "rect": { "x": 0.2, "y": 0.28, "w": 0.6, "h": 0.45 }, "desc_en": "the product centered, clean studio lighting, premium presentation, sharp focus" },
+        { "type": "obj", "role": "product", "rect": { "x": 0.2, "y": 0.28, "w": 0.6, "h": 0.45 }, "desc_en": "A single product with sharp edges and clean, legible surface detail." },
         { "type": "text", "role": "cta", "rect": { "x": 0.15, "y": 0.78, "w": 0.7, "h": 0.14 }, "text_en": "-50% TODAY", "text_ru": "−50% СЕГОДНЯ", "font_preset_id": "condensed_bold", "weight": "Bold", "case": "UPPERCASE", "color": "#FFE000" }
+      ]
+    },
+    {
+      "id": "ad_mockup",
+      "name_en": "Advertising mockups",
+      "name_ru": "Рекламные мокапы",
+      "desc_en": "Place a poster or product reference on a billboard, lightbox, train, storefront or phone screen.",
+      "desc_ru": "Постер или товар по референсу на билборде, остановке, в метро, витрине или на экране телефона.",
+      "aspect_ratio": "1x1",
+      "blocks": [
+        { "type": "obj", "role": "mockup_art", "rect": {"x":0.16,"y":0.16,"w":0.68,"h":0.68}, "desc_en":"A graphic advertising print." }
       ]
     },
     {
@@ -108,7 +119,7 @@
             "w": 0.88,
             "h": 0.68
           },
-          "desc_en": "Two ivory telephone receivers hang mouthpiece to mouthpiece in deep petrol darkness. Their coiled cords describe two profiles about to kiss. Tight still-life film photograph, one narrow copper rim light."
+          "desc_en": "Two ivory telephone receivers hanging mouthpiece to mouthpiece, with coiled cords forming two profiles about to kiss."
         },
         {
           "type": "text",
@@ -170,7 +181,7 @@
       "high_level_description_en": "An elegant book cover with a large title at the top, a striking central illustration and the author name at the bottom.",
       "blocks": [
         { "type": "text", "role": "title", "rect": { "x": 0.1, "y": 0.1, "w": 0.8, "h": 0.22 }, "text_en": "THE BIG\nGAME", "text_ru": "БОЛЬШАЯ\nИГРА", "font_preset_id": "didone_luxury", "weight": "Bold", "case": "UPPERCASE", "color": "#0F172A" },
-        { "type": "obj", "role": "illustration", "rect": { "x": 0.15, "y": 0.36, "w": 0.7, "h": 0.4 }, "desc_en": "a striking, emotionally charged central illustration capturing the book's theme, a memorable figure or symbol, elegant and cinematic" },
+        { "type": "obj", "role": "illustration", "rect": { "x": 0.15, "y": 0.36, "w": 0.7, "h": 0.4 }, "desc_en": "One distinctive figure or symbol that captures the book's theme." },
         { "type": "text", "role": "author", "rect": { "x": 0.15, "y": 0.84, "w": 0.7, "h": 0.1 }, "text_en": "Author Name", "text_ru": "Имя Автора", "font_preset_id": "humanist_sans", "weight": "Regular", "case": "As-typed", "color": "#475569" }
       ]
     },
@@ -199,7 +210,7 @@
       "background_en": "atmospheric album-art background matching the genre mood",
       "high_level_description_en": "A square album cover with atmospheric central art, the album title and the artist name at the bottom.",
       "blocks": [
-        { "type": "obj", "role": "art", "rect": { "x": 0.1, "y": 0.08, "w": 0.8, "h": 0.58 }, "desc_en": "striking, emotionally evocative album art matching the genre mood, cinematic and atmospheric" },
+        { "type": "obj", "role": "art", "rect": { "x": 0.1, "y": 0.08, "w": 0.8, "h": 0.58 }, "desc_en": "A single evocative motif in the visual language of the album's genre." },
         { "type": "text", "role": "title", "rect": { "x": 0.1, "y": 0.7, "w": 0.8, "h": 0.16 }, "text_en": "ALBUM TITLE", "text_ru": "НАЗВАНИЕ\nАЛЬБОМА", "font_preset_id": "display_poster_sans", "weight": "Bold", "case": "UPPERCASE", "color": "#FFFFFF" },
         { "type": "text", "role": "artist", "rect": { "x": 0.1, "y": 0.87, "w": 0.8, "h": 0.08 }, "text_en": "Artist Name", "text_ru": "Исполнитель", "font_preset_id": "condensed_bold", "weight": "Regular", "case": "UPPERCASE", "color": "#CBD5E1" }
       ]
@@ -214,7 +225,7 @@
       "background_en": "a clean seamless studio background with a soft floor shadow under the product",
       "high_level_description_en": "An e-commerce product card: the product centered, its name and a bold price.",
       "blocks": [
-        { "type": "obj", "role": "product", "rect": { "x": 0.18, "y": 0.1, "w": 0.64, "h": 0.5 }, "desc_en": "the product centered on a clean seamless background, sharp focus, e-commerce studio lighting" },
+        { "type": "obj", "role": "product", "rect": { "x": 0.18, "y": 0.1, "w": 0.64, "h": 0.5 }, "desc_en": "One product in a centered frontal view with crisp edges." },
         { "type": "text", "role": "name", "rect": { "x": 0.1, "y": 0.64, "w": 0.8, "h": 0.12 }, "text_en": "Product Name", "text_ru": "Название\nтовара", "font_preset_id": "geometric_sans", "weight": "Bold", "case": "As-typed", "color": "#0F172A" },
         { "type": "text", "role": "price", "rect": { "x": 0.1, "y": 0.8, "w": 0.5, "h": 0.12 }, "text_en": "$49", "text_ru": "1 990 ₽", "font_preset_id": "condensed_bold", "weight": "Bold", "case": "As-typed", "color": "#E10600" }
       ]
@@ -230,7 +241,7 @@
       "high_level_description_en": "A premium packaging label: brand name on top, a product package mockup, product name and a small detail line.",
       "blocks": [
         { "type": "text", "role": "brand", "rect": { "x": 0.15, "y": 0.08, "w": 0.7, "h": 0.12 }, "text_en": "BRAND", "text_ru": "БРЕНД", "font_preset_id": "didone_luxury", "weight": "Bold", "case": "UPPERCASE", "color": "#1A1A1A" },
-        { "type": "obj", "role": "product", "rect": { "x": 0.2, "y": 0.24, "w": 0.6, "h": 0.5 }, "desc_en": "a product package, bottle or box mockup with a premium label design, studio lighting" },
+        { "type": "obj", "role": "product", "rect": { "x": 0.2, "y": 0.24, "w": 0.6, "h": 0.5 }, "desc_en": "A product bottle or box with a precisely fitted label." },
         { "type": "text", "role": "product_name", "rect": { "x": 0.12, "y": 0.78, "w": 0.76, "h": 0.1 }, "text_en": "Premium Blend", "text_ru": "Премиум смесь", "font_preset_id": "humanist_sans", "weight": "Regular", "case": "As-typed", "color": "#3F3F46" },
         { "type": "text", "role": "detail", "rect": { "x": 0.2, "y": 0.89, "w": 0.6, "h": 0.07 }, "text_en": "250 ml", "text_ru": "250 мл", "font_preset_id": "geometric_sans", "weight": "Regular", "case": "As-typed", "color": "#71717A" }
       ]
@@ -365,7 +376,7 @@
             "w": 0.2,
             "h": 0.16
           },
-          "desc_en": "a small glowing neon glyph — a tiny five-pointed star traced in warm amber glass tubes, humming with a soft golden halo that pools onto the rough brick, faint bright highlights running along the curved tubing, a single hairline reflection shimmering in the damp mortar beneath it",
+          "desc_en": "A small five-pointed star formed from hand-bent amber neon tubing, with a warm halo around its edges.",
           "color_palette": [
             "#FFB347"
           ]
@@ -610,7 +621,7 @@
             "w": 0.16,
             "h": 0.55
           },
-          "desc_en": "A solitary traveler seen from behind, wrapped in a heavy weathered ochre-and-rust cloak that ripples and snaps in the wind, hood raised, standing on cracked desert ground; rim-lit by the low golden sun so the figure's silhouette glows along its edges while the front falls into cool blue shadow, casting a long dramatic shadow stretching toward the foreground, the head turned slightly toward the distant horizon."
+          "desc_en": "A solitary traveler seen from behind in a weathered ochre-and-rust cloak, hood raised and head turned slightly."
         },
         {
           "type": "obj",
@@ -621,7 +632,7 @@
             "w": 0.09,
             "h": 0.26
           },
-          "desc_en": "A small distant stone tower like a weathered lighthouse perched on a far ridge, its tiny warm beacon glowing amber against the hazy violet-blue mountains, scaled small to read as far away, half-dissolved in atmospheric perspective so it sits as a quiet luminous counterpoint balancing the lone figure across the frame."
+          "desc_en": "A small weathered stone tower with one tiny warm amber beacon."
         },
         {
           "type": "obj",
@@ -632,7 +643,7 @@
             "w": 0.14,
             "h": 0.12
           },
-          "desc_en": "A lone twisted dead acacia tree, dark and skeletal, rooted in the cracked earth between the traveler and the tower, its bare branches catching faint golden rim light and throwing a thin slanting shadow that draws the eye across the composition."
+          "desc_en": "A twisted dead acacia tree with slender, skeletal branches."
         }
       ]
     },
@@ -655,7 +666,7 @@
             "w": 0.4,
             "h": 0.62
           },
-          "desc_en": "A colossal antique wooden door standing upright and freely floating above the mirror-still sea, weathered oak panels with ornate tarnished brass hinges and a worn handle, the door swung ajar to reveal not a room but more of the same luminous dawn sky beyond it, soft warm rim light tracing its edges, a single thin shadow falling straight down onto the glassy water below."
+          "desc_en": "A freestanding antique oak door ajar on ornate tarnished brass hinges, with a worn handle."
         },
         {
           "type": "obj",
@@ -666,7 +677,7 @@
             "w": 0.34,
             "h": 0.4
           },
-          "desc_en": "A giant weathered stone hand rising gracefully from the calm sea, fingers gently cupped upward, pale grey granite veined with moss and trickling seawater, cradling a small softly glowing crescent moon that radiates warm pearlescent light and sheds tiny floating sparks across its palm."
+          "desc_en": "A giant cupped granite hand veined with moss, holding a small luminous crescent moon."
         },
         {
           "type": "obj",
@@ -677,7 +688,7 @@
             "w": 0.4,
             "h": 0.34
           },
-          "desc_en": "A graceful flock of folded white paper birds streaming out through the open doorway and curving across the sky, each origami bird crisp and delicate with sharp visible creases, scattered along a sweeping diagonal trail, their folded wings catching the warm dawn light."
+          "desc_en": "A flock of white origami birds with crisp creases streaming in a curved diagonal."
         }
       ]
     }

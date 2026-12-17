@@ -9,8 +9,11 @@ import logging
 from comfy_api.latest import IO
 
 from .._caption_json import repair_caption_text
+from ._quality import sampling_profile, studio_settings
+from ._image_styles import apply_style, style_prompt
 from ._ideogram_helpers import (
     build_caption,
+    character_groups,
     dims_from_design,
     register_routes,
     save_graph_reference,
@@ -38,6 +41,32 @@ def caption_as_typed(text: str) -> str:
     return json.dumps({"high_level_description": text}, ensure_ascii=False)
 
 
+def prepare_designer_layout(design, settings):
+    """Keep the chosen portrait and an explicit brief ahead of inherited defaults."""
+    brief = str(design.get("high_level_description") or "").strip()
+    template = str(design.get("hld_brief_v") or "").strip()
+    custom_brief = brief if brief and brief not in (template, design.get("hld_template_prompt")) and not design.get("hld_stale") else ""
+    blocks = design.get("blocks", [])
+    bound_ids = {group["layoutBlock"] for group in character_groups(settings, blocks) if group["layoutBlock"]}
+    if not bound_ids:
+        return design
+
+    layout = {**design}
+    layout["blocks"] = []
+    for block in blocks:
+        desc = str(block.get("desc") or "").strip()
+        if block.get("type") == "obj" and block.get("id") in bound_ids and (not desc or desc in (template, block.get("template_desc"))):
+            desc = "The supplied advertising artwork." if block.get("role") == "mockup_art" else "The person from the assigned portrait reference."
+            block = {**block, "desc": desc}
+        layout["blocks"].append(block)
+    if template and not design.get("separate_scene") and not design.get("background_explicit"):
+        background = str(design.get("background") or "").strip()
+        if custom_brief and background and template.startswith(background):
+            layout.pop("background", None)
+            layout.pop("background_palette", None)
+    return layout
+
+
 class TS_IdeogramDesignerStandalone(IO.ComfyNode):
     @classmethod
     def define_schema(cls) -> IO.Schema:
@@ -53,10 +82,14 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
                     optional=True,
                     tooltip="Source image for editing, layout recognition or tracing.",
                 ),
-                IO.Model.Input("model", optional=True),
+                IO.Model.Input("model", optional=True, tooltip="Standard: base Ideogram model, 4–16 steps (default 12)."),
                 IO.Clip.Input("canvas_clip", optional=True),
                 IO.Clip.Input("magic_clip", optional=True),
                 IO.Vae.Input("vae", optional=True),
+                IO.Model.Input(
+                    "fast_model", optional=True, lazy=True,
+                    tooltip="Fast: connect the MODEL output of Load LoRA (Model Only), 2–8 steps (default 3).",
+                ),
                 IO.String.Input(
                     "design_json",
                     default="",
@@ -90,8 +123,17 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
                 ),
                 IO.Image.Output(display_name="image"),
             ],
-            hidden=[IO.Hidden.unique_id],
+            hidden=[IO.Hidden.unique_id, IO.Hidden.prompt, IO.Hidden.extra_pnginfo],
         )
+
+    @classmethod
+    def check_lazy_status(cls, design_json="", mode="designer", **kwargs):
+        if "fast_model" not in kwargs or kwargs["fast_model"] is not None:
+            return []
+        settings = studio_settings(json.loads(design_json or "{}"), mode)
+        if settings.get("action") in ("source", "recognize"):
+            return []
+        return ["fast_model"] if sampling_profile(settings)[2] == "fast_model" else []
 
     @classmethod
     def execute(
@@ -104,12 +146,12 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
         canvas_clip=None,
         magic_clip=None,
         vae=None,
+        fast_model=None,
     ) -> IO.NodeOutput:
         from ._inference import load_asset, recognize, render, save_result
 
         design = json.loads(design_json or "{}")
-        settings = design.get("studio", {})
-        settings = {**settings, **settings.get("modeSettings", {}).get(mode, {})}
+        settings = studio_settings(design, mode)
         canvas = dict(design)
         if mode != "designer":
             canvas["aspect_ratio"] = settings.get("aspect", design.get("aspect_ratio"))
@@ -150,38 +192,72 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
                     "ticket": [settings.get("ticket", "")],
                 },
             )
+        style = style_prompt(settings)
         if mode in ("prompt", "edit"):
             text = (
                 settings.get("instruction", "") if mode == "edit" else auto_prompt
             ).strip()
+            input_prompt = text
+            if not text and style and mode == "edit":
+                text = "Restyle the image, preserving identity, composition, objects and lettering."
             if not text:
                 raise ValueError("Enter a prompt or edit instruction.")
-            caption = caption_as_typed(text) if mode == "prompt" else text
+            caption = text
+            if mode == "prompt" and (not settings.get("promptReferences") or text.lstrip().startswith("{")):
+                caption = caption_as_typed(text)
         else:
-            caption, _ = build_caption(design_json)
+            input_prompt = str(design.get("high_level_description") or "")
+            layout = prepare_designer_layout(design, settings)
+            caption, _ = build_caption(json.dumps(layout, ensure_ascii=False))
         conditioning_text = None
         blocks = design.get("blocks", [])
         if mode == "designer" and len(blocks) == 1 and blocks[0].get("role") == "section_artwork":
             scene = design.get("hld_brief_v")
+            subject = design.get("hld_cover_subject") or scene
             # Only replay the original catalogue conditioning for the untouched
             # composition. Edited geometry, layers, background or style stay live.
-            if scene and not blocks[0].get("asset") and json.loads(caption or "{}") == {
+            cover_caption = json.loads(caption or "{}")
+            if (design.get("separate_scene") and not settings.get("enhance")
+                    and not settings.get("characterReferences") and not design.get("background_palette")
+                    and not design.get("background_explicit")
+                    and design.get("aspect_ratio") == ("16x9" if design.get("layout_id") == "youtube_thumbnail" else "1x1")
+                    and cover_caption.get("high_level_description") == design.get("hld_template_prompt")
+                    and cover_caption.get("compositional_deconstruction", {}).get("background") == design.get("hld_template_background")):
+                cover_caption["high_level_description"] = scene
+                cover_caption["compositional_deconstruction"].pop("background", None)
+            if cover_caption.get("compositional_deconstruction", {}).get("background") == "":
+                del cover_caption["compositional_deconstruction"]["background"]
+            if scene and not blocks[0].get("asset") and cover_caption == {
                 "high_level_description": scene,
                 "compositional_deconstruction": {"elements": [
-                    {"type": "obj", "bbox": [0, 0, 1000, 1000], "desc": scene}
+                    {"type": "obj", "bbox": [0, 0, 1000, 1000], "desc": subject}
                 ]},
             }:
-                settings = {**settings, "seed": 42}
-                if design.get("layout_id") != "youtube_thumbnail" and not settings.get("enhance"):
-                    conditioning_text = scene
-        if model is None and canvas_clip is None and vae is None and mode != "edit":
+                if "fixedSeed" not in settings:
+                    settings = {**settings, "seed": 42, "fixedSeed": True}
+                if not settings.get("enhance"):
+                    if design.get("layout_id") == "youtube_thumbnail":
+                        cover_caption["compositional_deconstruction"]["elements"][0]["desc"] = scene
+                        conditioning_text = json.dumps(cover_caption, ensure_ascii=False, separators=(",", ":"))
+                    else:
+                        conditioning_text = scene
+        if style and mode != "designer":
+            caption = apply_style(caption, style, mode, bool(settings.get("strokes")))
+            if mode == "prompt" and not settings.get("enhance") and not text.startswith("{"):
+                # Match the raw text conditioning of the gallery workflow.
+                conditioning_text = apply_style(text, style, mode) if not settings.get("promptReferences") else None
+        if model is None and fast_model is None and canvas_clip is None and vae is None and mode != "edit":
             return IO.NodeOutput(caption, width, height, None, ui=graph_ui)
-        if model is None or canvas_clip is None or vae is None:
-            raise ValueError("Connect model, canvas_clip and vae.")
+        quality, _, port = sampling_profile(settings)
+        selected_model = fast_model if port == "fast_model" else model
+        if selected_model is None or canvas_clip is None or vae is None:
+            if str(settings.get("locale", "")).startswith("ru"):
+                raise ValueError(f"Для {quality.title()} подключите {port}, canvas_clip и vae.")
+            raise ValueError(f"For {quality.title()}, connect {port}, canvas_clip and vae.")
         if settings.get("enhance") and mode == "prompt":
-            caption = text
-        caption, result = render(
-            model,
+            caption = apply_style(text, style, mode)
+        caption, result, effective_prompt, parameters = render(
+            selected_model,
             canvas_clip,
             magic_clip,
             vae,
@@ -194,7 +270,8 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
             design.get("blocks", []),
             conditioning_text=conditioning_text,
         )
-        saved = save_result(result)
+        saved = save_result(result, effective_prompt, input_prompt, parameters,
+                            cls.hidden.prompt, cls.hidden.extra_pnginfo)
         return IO.NodeOutput(
             caption,
             result.shape[2],
@@ -204,8 +281,9 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
                 **graph_ui,
                 "images": [saved],
                 "text": [caption],
-                "caption": [caption],
+                "caption": [effective_prompt],
                 "mode": [mode],
+                "template_revision": [design.get("templateRevision", "")],
             },
         )
 

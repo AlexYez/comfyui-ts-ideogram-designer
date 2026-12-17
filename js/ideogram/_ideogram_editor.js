@@ -7,7 +7,15 @@
 // text/object blocks, a stylized canvas preview, and custom-preset saving.
 //
 import { api } from "/scripts/api.js";
-import { catalogArtwork, openTemplateLibrary } from "./_template_library.js";
+import { openTemplateLibrary } from "./_template_library.js";
+import { changeLayoutAspect, templateAspect } from "./_layout_format.js";
+import { objectPresets } from "./_object_presets.js";
+import { objectArtwork, openObjectLibrary } from "./_object_library.js";
+import { fontArtwork, openFontLibrary } from "./_font_library.js";
+import { rememberFields, restoreFields } from "./_inspector_state.js";
+import { attachPromptTags } from "./_prompt_tags.js";
+import { objectLabel } from "./_object_label.js";
+import { studioLocale, studioText } from "./_studio_locale.js";
 
 import {
     CASES,
@@ -26,7 +34,6 @@ import {
     LAYOUT_BRIEFS,
     LIGHTING_PRESETS,
     MOOD_PRESETS,
-    OBJECT_PRESETS,
     aspectFitBox,
     ASPECT_RATIOS,
     clamp,
@@ -34,6 +41,7 @@ import {
     composeTextDesc,
     fetchCaptionPreview,
     hldIsStale,
+    syncTemplateScene,
     localizeBriefHld,
     loadPresets,
     DEFAULT_MEGAPIXELS,
@@ -81,11 +89,8 @@ function ensureStyles() {
 .ts-ideoe-body{flex:1 1 auto;display:flex;min-height:0}
 .ts-ideoe-stagewrap{flex:1 1 auto;position:relative;display:flex;align-items:center;justify-content:center;min-width:0;background:var(--ts-checker);overflow:hidden}
 .ts-ideoe-stage{position:relative;outline:none}
-/* ARTBOARD = the user's artwork, not chrome. The background literal is only the
-   fallback for "no palette yet" (JS overwrites it inline from the design's own
-   palette), so it must stay a neutral dark canvas rather than follow the UI
-   theme — a light UI theme must not repaint the user's poster. */
-.ts-ideoe-artboard{position:absolute;left:0;top:0;background:#0a0d12;box-shadow:0 0 0 1px var(--ts-border-strong), 0 10px 40px var(--ts-shadow-tint);overflow:hidden}
+/* A blank artboard follows the theme until a palette or artwork is applied. */
+.ts-ideoe-artboard{position:absolute;left:0;top:0;background:var(--studio-artboard,var(--ts-surface));box-shadow:0 0 0 1px var(--ts-border-strong), 0 10px 40px var(--ts-shadow-tint);overflow:hidden}
 /* Alignment grid is drawn OVER the artwork: achromatic white at 5% so it reads
    on any user background. Deliberately not themed. */
 .ts-ideoe-artboard .grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:10% 10%;pointer-events:none}
@@ -96,7 +101,7 @@ function ensureStyles() {
    color-mix, leaving the block readable via its border). */
 .ts-ideoe-block.is-obj{border-color:var(--ts-success);background:color-mix(in srgb,var(--ts-success) 16%,transparent)}
 .ts-ideoe-block.is-visual{border-style:dashed;border-color:var(--ts-muted);background:color-mix(in srgb,var(--ts-muted) 12%,transparent)}
-.ts-ideoe-block.is-selected{box-shadow:0 0 0 2px var(--ts-accent), 0 0 0 4px var(--ts-accent-line)}
+.ts-ideoe-block.is-selected{overflow:visible;box-shadow:0 0 0 2px var(--ts-accent), 0 0 0 4px var(--ts-accent-line)}
 /* Block label/text/object caption sit ON TOP of the user's artwork — kept
    achromatic (dark-on-white chip, white text with a dark shadow) so they stay
    legible over arbitrary artwork instead of over UI chrome. */
@@ -306,6 +311,7 @@ function buildPalette(getArr, setArr, cap, lang) {
             wrap.appendChild(add);
         }
     }
+    wrap.addEventListener("palettechange", render);
     render();
     return wrap;
 }
@@ -327,10 +333,12 @@ function fitText(textEl, iters = 12) {
     textEl.style.fontSize = `${best}px`;
 }
 
-export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelected, magicControl, formatControl, host, language }) {
+export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelected, onTemplateSelected, showLayout, magicControl, characterReferences, objectReference, characterPreview, promptLabel, portraitCount, characterNumbers, formatControl, host, language, inspectorState, historyStudio, restoreHistory }) {
     ensureStyles();
 
     const work = JSON.parse(JSON.stringify(design));
+    let layerIdea;
+    const libraries = node._tsLibraryViews ??= {templates:{}, objects:{}, fonts:{}};
     work.blocks = sanitizeBlocks(work.blocks);
     work.style = work.style || {};
     if (!LANGS.includes(work.language)) work.language = DEFAULT_LANG;
@@ -341,9 +349,11 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     const BG_BY_ID = Object.fromEntries(BACKGROUND_PRESETS.map((m) => [m.id, m]));
     const fontList = presets?.fonts || [];
     const fontMap = buildFontsById(presets);
-    const tr = (key, vars) => t(key, language || work.language, vars);
+    const uiLanguage = () => studioLocale(language || work.language);
+    const tr = (key, vars) => t(key, uiLanguage(), vars);
 
-    let selectedId = work.blocks[0]?.id || null;
+    const backgroundId = "@background";
+    let selectedId = host && inspectorState?.selected === backgroundId ? backgroundId : work.blocks.find(b => b.id === inspectorState?.selected)?.id || (host ? null : work.blocks[0]?.id || null);
     let lastClickInfo = { id: null, t: 0 };
     // Block ids whose object the user set explicitly via the object-preset
     // dropdown — a later brief change must NOT clobber these (hierarchy:
@@ -366,8 +376,21 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     const addObj = el("button", "ts-ideoe-btn");
     // Duplicate/Delete are icon buttons in the narrow layers footer (text labels
     // would force the panel wider); their meaning lives in the hover tooltips.
-    const dupBtn = el("button", "ts-ideoe-btn", "⧉");
-    const delBtn = el("button", "ts-ideoe-btn danger", "✕");
+    const paths = {
+        duplicate: "M8 8h11v11H8z M5 15H3V3h12v2",
+        delete: "M6 6l12 12M18 6L6 18",
+        layer_up: "M5 15l7-7 7 7",
+        layer_down: "M5 9l7 7 7-7",
+    };
+    function layerButton(action, className) {
+        const button = tip(el("button", className), "tip_" + action);
+        button.type = "button";
+        button.ariaLabel = tr("tip_" + action);
+        button.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[action]}"/></svg>`;
+        return button;
+    }
+    const dupBtn = layerButton("duplicate", "ts-ideoe-btn");
+    const delBtn = layerButton("delete", "ts-ideoe-btn danger");
     const undoBtn = el("button", "ts-ideoe-btn", "↶");
     const redoBtn = el("button", "ts-ideoe-btn", "↷");
     undoBtn.disabled = true;
@@ -411,9 +434,9 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         undoBtn, redoBtn, langSeg, aspectSel, mpWrap, refBtn, refClear, clearBtn, cancelBtn, saveBtn);
 
     // Hover tooltips for every toolbar control (localized at show time).
-    tip(addText, "tip_add_text"); tip(addObj, "tip_add_obj"); tip(dupBtn, "tip_duplicate");
+    tip(addText, "tip_add_text"); tip(addObj, "tip_add_obj");
     tip(undoBtn, "tip_undo"); tip(redoBtn, "tip_redo");
-    tip(delBtn, "tip_delete"); tip(clearBtn, "tip_clear"); tip(aspectSel, "tip_aspect");
+    tip(clearBtn, "tip_clear"); tip(aspectSel, "tip_aspect");
     tip(mpInput, "tip_megapixels"); tip(refBtn, "tip_reference"); tip(refClear, "tip_clear_ref");
     tip(cancelBtn, "tip_cancel"); tip(saveBtn, "tip_save");
     langButtons.forEach(([, b]) => tip(b, "tip_language"));
@@ -422,7 +445,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         addText.textContent = tr("add_text");
         addObj.textContent = tr("add_obj");
         layersTitle.textContent = tr("layers_title");
-        inspectorTitle.textContent = tr("general_settings");
+        inspectorTitle.textContent = tr("layout_settings");
         refBtn.textContent = tr("reference");
         refClear.textContent = tr("clear_ref");
         cancelBtn.textContent = tr("cancel");
@@ -450,9 +473,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     const artboard = el("div", "ts-ideoe-artboard");
     const grid = el("div", "grid");
     let refImgEl = null;
-    const sample = el("img", "ts-ideoe-template-sample");
-    sample.alt = "";
-    sample.hidden = true;
+    // The catalog ID tracks untouched templates for aspect changes only.
     function visualState() {
         return JSON.stringify([work.layout_id, work.blocks, work.style, work.high_level_description,
             work.background, work.background_palette, work.ref, work.language]);
@@ -460,17 +481,10 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     let previewSignature = work.catalogArtwork ? visualState() : "";
     function syncCatalogArtwork() {
         if (work.catalogArtwork && visualState() !== previewSignature) delete work.catalogArtwork;
-        const id = work.catalogArtwork;
-        if (id && sample.dataset.art !== id) {
-            sample.dataset.art = id;
-            sample.src = catalogArtwork(id);
-        }
-        sample.hidden = !id;
-        artboard.classList.toggle("studio-has-sample", !!id);
     }
     const blocksLayer = el("div");
     blocksLayer.style.cssText = "position:absolute;inset:0";
-    artboard.append(sample, grid, blocksLayer);
+    artboard.append(grid, blocksLayer);
     stage.appendChild(artboard);
     stageWrap.appendChild(stage);
 
@@ -490,6 +504,14 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     // switching blocks never means scrolling the right inspector.
     const blockPanel = el("div", "ts-ideoe-blockpanel");
     layersPanel.append(layersHead, layersList, layersFoot, blockPanel);
+    const backgroundRow = el("button", "studio-background-layer");
+    backgroundRow.type = "button";
+    const backgroundSwatch = el("span", "ts-ideoe-lchip");
+    const backgroundName = el("strong", "", tr("background"));
+    const backgroundSummary = el("span", "studio-background-summary");
+    backgroundRow.append(backgroundSwatch, backgroundName, backgroundSummary);
+    backgroundRow.onclick = () => selectBlock(backgroundId);
+    if (host) layersList.after(backgroundRow);
 
     const inspector = el("div", "ts-ideoe-inspector");
     const inspectorHead = el("div", "ts-ideoe-inspector__head");
@@ -545,6 +567,11 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
             },
         );
     }
+    let previewTimer, saveTimer;
+    function schedulePreview() {
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(() => refreshJson(false), 300);
+    }
     let lastJsonSig = null;
     let jsonReqId = 0;
     // The scene sentence of an idea stops describing the artboard once its
@@ -554,15 +581,17 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     function syncHldStale() {
         // Written only when true: an untouched design keeps the exact shape it
         // had (no new key, no spurious change).
-        if (hldIsStale(work, LAYOUT_BRIEFS)) work.hld_stale = true;
-        else delete work.hld_stale;
+        if (syncTemplateScene(work) && layerIdea) layerIdea.value = work.high_level_description;
+        if (host) refreshBackground();
         if (hldNoteEl) hldNoteEl.style.display = work.hld_stale ? "" : "none";
     }
 
     async function refreshJson(force) {
         if (closed) return;
         syncHldStale();
-        const dj = JSON.stringify(work);
+        const dj = JSON.stringify(historyStudio
+            ? {...work, studio:{modeSettings:{designer:historyStudio().modeSettings}}}
+            : work);
         if (!force && dj === lastJsonSig) return;  // only re-fetch when the design changed
         const myReq = ++jsonReqId;
         const res = await fetchCaptionPreview(dj);
@@ -643,28 +672,32 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         }, 400);
     });
     // ── Undo / redo: snapshot history of the whole editor state ──────────── //
-    // Snapshots are cut by the same 500ms poll tick that refreshes the JSON
-    // panel, so bursts of granular edits (typing, colour-picker drags) collapse
-    // into ~one step per half second — no per-callsite bookkeeping in the 25+
-    // places that mutate `work`. Undo/redo force-flush first, so nothing that
-    // happened between ticks is ever lost. Mid-gesture states (block drag in
-    // progress, open inline text editor) are skipped as noise.
+    // The studio commits completed gestures and groups successive input in one field.
     const HISTORY_MAX = 100;
-    const history = { stack: [], sel: [], index: -1 };
+    const history = inspectorState ? (inspectorState.history ??= {stack:[],sel:[],index:-1}) : {stack:[],sel:[],index:-1};
+    let groupedField = null;
 
     function updateHistoryButtons() {
         undoBtn.disabled = history.index <= 0;
         redoBtn.disabled = history.index >= history.stack.length - 1;
     }
 
-    function pushHistory() {
+    function pushHistory(field = null) {
         if (closed || activeDragCleanup || inlineEl) return;
         // The flag is derived from the layers: brought up to date BEFORE the
         // snapshot, or it would land as an undo step of its own one tick later.
         syncHldStale();
         syncCatalogArtwork();
-        const snap = JSON.stringify(work);
+        const snap = JSON.stringify(historyStudio ? {...work, studio:historyStudio()} : work);
+        const merge = field && field === groupedField && history.index > 0 && history.index === history.stack.length - 1;
+        groupedField = field;
         if (snap === history.stack[history.index]) return;
+        if (host) schedulePreview();
+        if (merge) {
+            history.stack[history.index] = snap;
+            history.sel[history.index] = selectedId;
+            return;
+        }
         history.stack.length = history.index + 1;  // editing after undo kills the redo tail
         history.sel.length = history.index + 1;
         history.stack.push(snap);
@@ -687,10 +720,15 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         work.style = work.style || {};
         previewSignature = work.catalogArtwork ? visualState() : "";
         selectedId = history.sel[history.index] ?? null;
-        if (selectedId && !work.blocks.some((b) => b.id === selectedId)) {
+        if (selectedId && selectedId !== backgroundId && !work.blocks.some((b) => b.id === selectedId)) {
             selectedId = work.blocks[0]?.id || null;
         }
         userSetSubjects.clear();  // ownership marks describe edits that were just rewound
+        if (restoreHistory) {
+            inspectorState.selected = selectedId;
+            restoreHistory(work);
+            return;
+        }
         relabelHeader();
         layoutArtboard();
         renderReference();
@@ -719,7 +757,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
 
     // The tick doubles as a focus safety net: parkFocus() reclaims any escape
     // route the explicit call sites below miss (worst case ~500ms exposure).
-    const jsonTimer = setInterval(() => { if (!host) parkFocus(); pushHistory(); refreshJson(false); }, 500);
+    const jsonTimer = host ? null : setInterval(() => { parkFocus(); pushHistory(); refreshJson(false); }, 500);
 
     // Resizable, fluid panels: drag the dividers to set the layers/inspector
     // widths (and the vertical divider for the layers-list height); the stage
@@ -734,7 +772,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         return cfg.def;
     }
     function savePanelSize(cfg, w) { try { localStorage.setItem(cfg.key, String(Math.round(w))); } catch { /* ignore */ } }
-    layersPanel.style.flex = `0 0 ${readPanelSize(LAYERS_W)}px`;
+    if (!host) layersPanel.style.flex = `0 0 ${readPanelSize(LAYERS_W)}px`;
     inspector.style.flex = `0 0 ${readPanelSize(INSPECTOR_W)}px`;
     function makeResizer(panel, cfg, grow) {
         // grow = +1 when dragging right enlarges the panel (a LEFT-side panel),
@@ -769,16 +807,18 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     // Vertical divider between the layers list and the block settings (same
     // column): drag to resize the layers area; the height persists.
     const LAYERS_LIST_H = { def: 200, min: 80, max: 640, key: "ts.ideoe.listH" };
-    layersList.style.height = `${readPanelSize(LAYERS_LIST_H)}px`;
+    if (!host) layersList.style.height = `${readPanelSize(LAYERS_LIST_H)}px`;
     function makeVResizer(targetEl, cfg) {
         const divEl = el("div", "ts-ideoe-vresizer");
+        if (cfg.percent) targetEl.style.height = readPanelSize(cfg) + "%";
         divEl.addEventListener("pointerdown", (ev) => {
             ev.preventDefault();
             const startY = ev.clientY;
+            const unit = cfg.percent ? Math.max(1, targetEl.parentElement.clientHeight / 100) : 1;
             const startH = targetEl.getBoundingClientRect().height;
             divEl.classList.add("is-drag");
             function onMove(e) {
-                targetEl.style.height = `${clamp(startH + (e.clientY - startY), cfg.min, cfg.max)}px`;
+                targetEl.style.height = `${clamp((startH + e.clientY - startY) / unit, cfg.min, cfg.max)}${cfg.percent ? "%" : "px"}`;
             }
             function onUp() {
                 activeDragCleanup = null;
@@ -786,7 +826,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
                 window.removeEventListener("pointerup", onUp);
                 window.removeEventListener("pointercancel", onUp);
                 divEl.classList.remove("is-drag");
-                savePanelSize(cfg, targetEl.getBoundingClientRect().height);
+                savePanelSize(cfg, targetEl.getBoundingClientRect().height / unit);
             }
             window.addEventListener("pointermove", onMove);
             window.addEventListener("pointerup", onUp);
@@ -795,28 +835,66 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         });
         return divEl;
     }
-    layersPanel.insertBefore(makeVResizer(layersList, LAYERS_LIST_H), blockPanel);
+    if (!host) layersPanel.insertBefore(makeVResizer(layersList, LAYERS_LIST_H), blockPanel);
 
     // Columns: general settings on the LEFT, layers + block settings on the
     // RIGHT (the stage flexes between). The grow sign flips with the side.
-    let showLayers, layerIdea;
+    let showLayers, overview;
     if (host) {
         const nav = el("nav", "studio-design-tabs");
         const ideaBox = el("section", "ts-ideoe-card studio-layer-idea");
-        const ideaLabel = el("label", "", tr("hld"));
-        layerIdea = el("textarea", "ts-ideoe-prompt");
-        layerIdea.rows = 2;
+
+        layerIdea = attachPromptTags(el("div", "ts-ideoe-prompt"), promptLabel, portraitCount, 1, characterNumbers);
+        layerIdea.dataset.help = "idea";
+        layerIdea.dataset.inspectorKey = "idea";
         layerIdea.oninput = () => { work.high_level_description = layerIdea.value; };
-        ideaLabel.append(layerIdea);
-        ideaBox.append(ideaLabel);
-        magicControl?.(ideaBox);
-        layersPanel.append(ideaBox);
-        const panes = [...layersPanel.children];
-        layersPanel.prepend(nav);
-        layersPanel.append(inspectorScroll);
+        const promptField = el("div", "studio-idea-field");
+        const resize = el("button", "studio-idea-resize");
+        resize.type = "button";
+        resize.title = resize.ariaLabel = tr("resize_idea");
+        const setHeight = height => { layerIdea.style.height = Math.max(80, height) + "px"; };
+        let drag;
+        resize.onpointerdown = event => {
+            if (event.button !== 0 || !event.isPrimary) return;
+            event.preventDefault();
+            drag = {y:event.clientY, height:layerIdea.offsetHeight};
+            resize.setPointerCapture(event.pointerId);
+        };
+        resize.onpointermove = event => {
+            if (drag && resize.hasPointerCapture(event.pointerId))
+                setHeight(drag.height + event.clientY - drag.y);
+        };
+        resize.onlostpointercapture = () => { drag = null; };
+        resize.onkeydown = event => {
+            if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setHeight(layerIdea.offsetHeight + (event.key === "ArrowUp" ? -24 : 24));
+        };
+        promptField.append(layerIdea, resize);
+        const promptGroup = el("details", "studio-prompt-group");
+        promptGroup.open = inspectorState?.promptOpen ?? true;
+        const summary = el("summary", "", promptLabel);
+        summary.dataset.help = "idea";
+        promptGroup.append(summary, promptField);
+        ideaBox.append(promptGroup);
+        magicControl?.(promptGroup);
+        promptGroup.ontoggle = () => {
+            if (inspectorState && promptGroup.isConnected) inspectorState.promptOpen = promptGroup.open;
+        };
+        characterReferences?.(ideaBox, promptGroup);
+        const upper = overview = el("div", "studio-layer-overview");
+        upper.addEventListener("scroll", () => {
+            if (!upper.scrollTop) upper.style.removeProperty("--overview-space");
+        }, {passive:true});
+        upper.append(ideaBox, layersHead, layersList, backgroundRow, layersFoot);
+        const divider = makeVResizer(upper, {def:60, min:28, max:75, key:"ts.ideogram.split", percent:true});
+        divider.title = studioText(uiLanguage(), "resizePanel");
+        layersPanel.append(nav, upper, divider, blockPanel, inspectorScroll);
+        const panes = [upper, divider, blockPanel];
         const tabs = [
             [tr("layers_title"), "layers"],
-            [(language || work.language) === "ru" ? "Шаблоны" : "Templates", "templates"],
+            [studioText(uiLanguage(), "templates"), "templates"],
             ["⚙", "settings"],
         ];
         let previousTab = "layers";
@@ -826,13 +904,14 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
             inspectorScroll.hidden = key === "layers";
             inspectorScroll.dataset.tab = key;
             header.dataset.tab = key;
-            for (const tab of nav.children) tab.setAttribute("aria-pressed", String(tab.dataset.key === key));
+            if (inspectorState) inspectorState.tab = key;
+            for (const tab of nav.querySelectorAll("[data-key]")) tab.setAttribute("aria-pressed", String(tab.dataset.key === key));
         }
         for (const [label, key] of tabs) {
             const tab = el("button", "ts-ui-btn", label);
             tab.type = "button";
             tab.dataset.key = key;
-            if (key === "settings") tab.title = tab.ariaLabel = tr("general_settings");
+            if (key === "settings") tab.title = tab.ariaLabel = tr("layout_settings");
             tab.onclick = () => {
                 if (key === "settings" && header.dataset.tab === "settings") return selectTab(previousTab);
                 selectTab(key);
@@ -841,8 +920,8 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
             nav.append(tab);
         }
         showLayers = () => selectTab("layers");
-        selectTab(work.blocks.length ? "layers" : "templates");
-        body.append(stageWrap, makeResizer(layersPanel, LAYERS_W, -1), layersPanel);
+        selectTab(inspectorState?.tab || (work.blocks.length ? "layers" : "templates"));
+        body.append(stageWrap, layersPanel);
     } else body.append(inspector, makeResizer(inspector, INSPECTOR_W, +1), stageWrap,
         makeResizer(layersPanel, LAYERS_W, -1), layersPanel);
     shell.append(header, body);
@@ -853,7 +932,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         for (const control of [title, cancelBtn, saveBtn, langSeg]) control.hidden = true;
         const history = el("div", "studio-history");
         history.append(undoBtn, redoBtn);
-        host.parentElement.querySelector(".studio-tools")?.append(history);
+        host.parentElement.querySelector(".studio-design-views")?.append(history);
         header.hidden = true;
     }
 
@@ -882,7 +961,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         if (!t || t === document.body || !overlay.contains(t)) keyAnchor.focus();
     }
     overlay.addEventListener("focusin", (ev) => {
-        if (ev.target.closest?.("dialog")) return;
+        if (host || ev.target.closest?.("dialog, [role=separator]")) return;
         const t = ev.target;
         if (t === keyAnchor) return;
         const tag = t?.tagName;
@@ -892,7 +971,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     // Clicking empty stage/canvas areas blurs whatever field had focus onto
     // <body>; re-park it on the anchor or the next Ctrl+Z would hit the graph.
     overlay.addEventListener("pointerup", (ev) => {
-        if (ev.target.closest?.("dialog")) return;
+        if (host || ev.target.closest?.("dialog, [role=separator]")) return;
         const t = document.activeElement;
         const tag = t?.tagName;
         if (t === keyAnchor || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t?.isContentEditable) return;
@@ -944,6 +1023,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     }
     function hideTip() { tipTarget = null; clearTimeout(tipTimer); tipEl.style.opacity = "0"; }
     overlay.addEventListener("mouseover", (e) => {
+        if (host) return; // Embedded controls use the studio's shared help.
         const tEl = e.target.closest?.("[data-tip]");
         if (!tEl || tEl === tipTarget) return;
         tipTarget = tEl;
@@ -972,34 +1052,32 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         return { w: r.width || 1, h: r.height || 1, left: r.left, top: r.top };
     }
     function applyStylePreview() {
-        if (work.ref && !work.ref_hidden) return;  // a reference underlay takes over the artboard background
+        // A template's palette describes the output, not the layer editing surface.
+        if (work.templateRevision) {
+            artboard.style.background = "color-mix(in srgb, var(--studio-artboard, var(--ts-surface)) 22%, #888)";
+            return;
+        }
         // The artboard tint reflects the whole-image palette AND the background
         // palette, so switching either set of colours is visible on the canvas.
         const pal = [...(work.style?.color_palette || []), ...(work.background_palette || [])];
         const css = paletteGradientCss(pal, { alpha: 1, mesh: true });
-        artboard.style.background = css || "#0a0d12";
+        artboard.style.background = css || "";
     }
 
-    // Any style/look/colour change re-tints the canvas and refreshes the live
-    // JSON prompt, so every preset switch is visibly reflected. The network
-    // refresh is debounced: prompt textareas fire this per keystroke, and one
-    // /preview POST per character is pointless (the panel still updates within
-    // ~150ms, and the 500ms poller is the backstop).
-    let styleJsonTimer = null;
     function onStyleChange() {
         renderBlocks();
-        clearTimeout(styleJsonTimer);
-        styleJsonTimer = setTimeout(() => refreshJson(true), 150);
+        schedulePreview();
     }
 
     // Re-run the text auto-fit on the EXISTING block DOM. Block geometry is in
     // percent, so panel/stage resizes only need a refit — not the full DOM
     // rebuild renderBlocks does (which is far too heavy per resize event).
     function refitBlocks() {
-        blocksLayer.querySelectorAll(".ts-ideoe-block__text, .ts-ideoe-block__obj").forEach((n) => fitText(n));
+        blocksLayer.querySelectorAll(host ? ".ts-ideoe-block__text" : ".ts-ideoe-block__text, .ts-ideoe-block__obj").forEach((n) => fitText(n));
     }
 
     function renderReference() {
+        refClear.hidden = !work.ref?.filename;
         if (refImgEl) { refImgEl.remove(); refImgEl = null; }
         const ref = work.ref;
         if (ref?.filename && !work.ref_hidden) {
@@ -1027,7 +1105,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
             work.ref_cleared = false;
             work.ref_hidden = false;
             work.ref_explicit = true;
-            if (host && !closed) onSave(JSON.parse(JSON.stringify(work)));
+            if (host && !closed) { pushHistory(); onSave(JSON.parse(JSON.stringify(work))); }
             renderReference();
         } catch (error) {
             console.error("[TS Ideogram] reference upload failed:", error);
@@ -1037,6 +1115,39 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     // ── Blocks ──────────────────────────────────────────────────────────── //
     function getSelected() {
         return work.blocks.find((b) => b.id === selectedId) || null;
+    }
+
+    function addHandles(div, block) {
+        for (const dir of ["nw", "ne", "sw", "se", "n", "s", "e", "w"]) {
+            const handle = el("div", "ts-ideoe-handle " + dir);
+            tip(handle, "tip_resize_handle");
+            handle.addEventListener("pointerdown", ev => startDrag(ev, block, dir));
+            div.append(handle);
+        }
+    }
+
+    function blockElement(id) {
+        return [...blocksLayer.children].find(div => div.dataset.id === id);
+    }
+
+    function updateContent(block) {
+        syncCatalogArtwork();
+        const div = blockElement(block.id);
+        const row = [...layersList.children].find(item => item.dataset.id === block.id);
+        const name = layerName(block);
+        if (row) row.querySelector(".ts-ideoe-lname").textContent = name;
+        if (!div) return;
+        const trace = block.trace;
+        if (trace) div.classList.toggle("is-traced", !work.ref_hidden && !!trace.filename &&
+            trace.filename === work.ref?.filename && trace.content === (block.text || block.desc) &&
+            ["x","y","w","h"].every(key => trace.rect?.[key] === block.rect?.[key]));
+        const text = div.querySelector(".ts-ideoe-block__text");
+        if (text) {
+            text.textContent = applyCase(block.text || "", block.case);
+            fitText(text);
+        }
+        const label = div.querySelector(".ts-ideoe-block__obj:not(:has(img))");
+        if (label) label.textContent = name;
     }
 
     function renderBlocks() {
@@ -1090,28 +1201,26 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
                 div.appendChild(textEl);
                 fitEl = textEl;
             } else if (block.type === "obj") {
-                const objEl = el("div", "ts-ideoe-block__obj", block.asset ? "" : block.desc || "obj");
-                if (block.asset) {
+                const portrait = characterPreview?.(block.id, block.role);
+                const asset = portrait || block.asset;
+                div.classList.toggle("has-character-reference", !!portrait);
+                const objEl = el("div", "ts-ideoe-block__obj", asset ? "" : layerName(block));
+                if (asset) {
                     const image = new Image();
-                    image.src = inputViewUrl(block.asset.filename, block.asset.subfolder);
+                    image.src = inputViewUrl(asset.filename, asset.subfolder, asset.type);
+                    image.alt = "";
+                    image.draggable = false;
                     image.style.cssText = "width:100%;height:100%;object-fit:contain";
                     objEl.append(image);
                 }
                 div.appendChild(objEl);
-                fitEl = objEl;
+                if (!host && !asset) fitEl = objEl;
             }
             const label = el("div", "ts-ideoe-block__label",
                 block.type === "obj" ? tr("badge_obj") : (block.visual_only ? "↳" : tr("badge_text")));
             div.appendChild(label);
 
-            if (block.id === selectedId) {
-                ["nw", "ne", "sw", "se", "n", "s", "e", "w"].forEach((dir) => {
-                    const h = el("div", `ts-ideoe-handle ${dir}`);
-                    tip(h, "tip_resize_handle");
-                    h.addEventListener("pointerdown", (ev) => startDrag(ev, block, dir));
-                    div.appendChild(h);
-                });
-            }
+            if (block.id === selectedId) addHandles(div, block);
 
             // Single click → select + drag. Manual double-click detection (the
             // native dblclick is suppressed by startDrag's preventDefault).
@@ -1144,21 +1253,30 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
 
     // ── Layers panel (left) ─────────────────────────────────────────────── //
     function layerName(block) {
-        if (block.type === "obj") return (block.desc || "").trim() || tr("layer_untitled");
+        if (block.type === "obj") {
+            const number = characterPreview?.(block.id, block.role)?.characterNumber;
+            if (number) return studioText(uiLanguage(), "characterSlot") + " " + number;
+            const desc = (block.desc || "").trim();
+            const preset = objectPresets.find(item => item.desc_snippet === desc);
+            if (preset) return localizedName(preset, uiLanguage());
+            return objectLabel(desc, block.role, uiLanguage(), tr("badge_obj"));
+        }
         const text = (block.text || "").split("\n")[0].trim();
         return text || tr("layer_untitled");
-    }
-    function layerMeta(block) {
-        if (block.type === "obj") return tr("badge_obj");
-        if (block.visual_only) return `${tr("badge_text")} · ↳`;
-        return tr("badge_text");
     }
     function layerChip(block) {
         const chip = el("div", "ts-ideoe-lchip");
         // Layer-type chips are editor chrome (not artwork), so they follow the
         // theme. CSS variables resolve here because the chip lives inside the
         // token-scoped overlay.
-        if (block.type === "obj") { chip.textContent = "▦"; chip.style.background = "var(--ts-success)"; }
+        const asset = block.type === "obj" && (characterPreview?.(block.id, block.role) || block.asset);
+        if (asset) {
+            const image = new Image();
+            image.src = inputViewUrl(asset.filename, asset.subfolder, asset.type);
+            image.alt = "";
+            image.draggable = false;
+            chip.append(image);
+        } else if (block.type === "obj") { chip.textContent = "◇"; chip.style.background = "var(--ts-surface)"; chip.style.color = "var(--ts-text)"; }
         else if (block.visual_only) { chip.textContent = "↳"; chip.style.background = "var(--ts-muted)"; }
         else { chip.textContent = "T"; chip.style.background = "var(--ts-accent)"; }
         return chip;
@@ -1181,21 +1299,20 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
             const bodyEl = el("div", "ts-ideoe-lbody");
             bodyEl.append(
                 el("div", "ts-ideoe-lname", layerName(block)),
-                el("div", "ts-ideoe-lmeta", layerMeta(block)),
             );
             const acts = el("div", "ts-ideoe-lacts");
-            const up = tip(el("button", "ts-ideoe-lact", "▲"), "tip_layer_up");
+            const up = layerButton("layer_up", "ts-ideoe-lact");
             up.addEventListener("click", (e) => { e.stopPropagation(); moveBlock(block.id, +1); });
-            const down = tip(el("button", "ts-ideoe-lact", "▼"), "tip_layer_down");
+            const down = layerButton("layer_down", "ts-ideoe-lact");
             down.addEventListener("click", (e) => { e.stopPropagation(); moveBlock(block.id, -1); });
-            const del = tip(el("button", "ts-ideoe-lact danger", "✕"), "tip_delete");
+            const del = layerButton("delete", "ts-ideoe-lact danger");
             del.addEventListener("click", (e) => { e.stopPropagation(); selectedId = block.id; deleteSelected(); });
             acts.append(up, down, del);
             rowEl.append(layerChip(block), bodyEl, acts);
             rowEl.addEventListener("pointerdown", (e) => startLayerDrag(e, block, rowEl));
             layersList.appendChild(rowEl);
         }
-        parkFocus();  // a focused ▲/▼/✕ layer button may just have been removed
+        parkFocus();  // a focused layer button may just have been removed
     }
 
     // Reorder by one step. dir +1 = toward the front (end of array), -1 = back.
@@ -1279,6 +1396,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
             work.blocks = ids.map((id) => byId.get(id)).filter(Boolean).reverse();
             renderBlocks();
             renderLayers();
+            if (host) { pushHistory(); onSave(structuredClone(work)); }
         }
         function onUp() { endDrag(true); }
         function onCancel() { endDrag(false); }
@@ -1343,7 +1461,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
             renderBlocks();
             renderLayers();
             renderBlockPanel();
-            if (host) onSave(structuredClone(work));
+            if (host) { pushHistory(); onSave(structuredClone(work)); }
             parkFocus();  // ta.remove() dropped focus onto <body> — a Ctrl+Z here must stay editor-scoped
         };
         const cancel = () => {
@@ -1374,12 +1492,14 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     function startDrag(ev, block, mode) {
         ev.preventDefault();
         ev.stopPropagation();
+        if (host) keyAnchor.focus({preventScroll:true});
         const ab = artboardSize();
         const start = { mx: ev.clientX, my: ev.clientY, ...block.rect };
         // A plain click — or a double-click with a tiny jiggle — must NOT move the
         // block: only activate a MOVE once the pointer travels past a threshold.
         // Resize handles are a deliberate grab, so they activate immediately.
         let active = mode !== "move";
+        let frame = 0;
         function onMove(e) {
             if (!active) {
                 if (Math.abs(e.clientX - start.mx) < 4 && Math.abs(e.clientY - start.my) < 4) return;
@@ -1398,13 +1518,18 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
                 if (mode.includes("n")) { const ny = clamp(start.y + dy, 0, start.y + start.h - 0.02); h = start.h + (start.y - ny); y = ny; }
             }
             block.rect = { x, y, w, h };
-            const div = blocksLayer.querySelector(`[data-id="${block.id}"]`);
+            if (!frame) frame = requestAnimationFrame(paint);
+        }
+        function paint() {
+            frame = 0;
+            const {x, y, w, h} = block.rect;
+            const div = blockElement(block.id);
             if (div) {
                 div.style.left = `${x * 100}%`;
                 div.style.top = `${y * 100}%`;
                 div.style.width = `${w * 100}%`;
                 div.style.height = `${h * 100}%`;
-                if (mode !== "move") {
+                if (mode !== "move" && block.type === "text") {
                     const txt = div.querySelector(".ts-ideoe-block__text, .ts-ideoe-block__obj");
                     if (txt) fitText(txt, 8);  // live re-fit while resizing (text + obj)
                 }
@@ -1416,7 +1541,9 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
             window.removeEventListener("pointermove", onMove);
             window.removeEventListener("pointerup", onUp);
             window.removeEventListener("pointercancel", onUp);
-            if (active) renderBlocks();  // only re-render after a real drag/resize, not a plain click
+            if (frame) { cancelAnimationFrame(frame); paint(); }
+            if (active) updateContent(block);
+            if (active && host) { pushHistory(); onSave(structuredClone(work)); }
         }
         window.addEventListener("pointermove", onMove);
         window.addEventListener("pointerup", onUp);
@@ -1425,9 +1552,9 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     }
 
     // ── Block CRUD ──────────────────────────────────────────────────────── //
-    function addBlock(type) {
+    function createBlock(type) {
         const styleFont = work.style?.font_preset_id || fontList[0]?.id || "grotesque_black";
-        const block = type === "text"
+        return type === "text"
             ? {
                 id: makeBlockId(), type: "text", rect: { x: 0.1, y: 0.1, w: 0.5, h: 0.18 },
                 text: work.language === "en" ? "TEXT" : "ТЕКСТ", font_preset_id: styleFont,
@@ -1439,8 +1566,36 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
                 id: makeBlockId(), type: "obj", rect: { x: 0.55, y: 0.2, w: 0.4, h: 0.7 },
                 desc: work.language === "en" ? "subject / graphic element" : "субъект / графика", color_palette: [],
             };
+    }
+
+    function addBlock(type) {
+        const block = createBlock(type);
         work.blocks.push(block);
         selectBlock(block.id);
+    }
+
+    function placeCharacter(blockId, clientX, clientY, bind) {
+        if (inlineEl) inlineEl.blur();
+        flushInput();
+        pushHistory();
+        const box = artboardSize();
+        const existing = work.blocks.find(b => b.type === "obj" && b.id === blockId);
+        const block = existing || createBlock("obj");
+        if (!existing) {
+            const height = Math.min(box.h * .6, box.w * .6);
+            block.rect = {w:height * .75 / box.w, h:height / box.h};
+            block.desc = "";
+            work.blocks.push(block);
+        }
+        const r = block.rect;
+        r.x = clamp((clientX - box.left) / box.w - r.w / 2, 0, 1 - r.w);
+        r.y = clamp((clientY - box.top) / box.h - r.h / 2, 0, 1 - r.h);
+        syncHldStale();
+        syncCatalogArtwork();
+        bind(block.id, structuredClone(work));
+        selectBlock(block.id, true);
+        pushHistory();
+        onSave(structuredClone(work));
     }
 
     // The one clone path shared by Duplicate / Ctrl+V / Alt-drag: deep-copy with
@@ -1476,19 +1631,38 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     function deleteSelected() {
         const i = work.blocks.findIndex((b) => b.id === selectedId);
         if (i < 0) return;
+        pushHistory();
         work.blocks.splice(i, 1);
         selectedId = work.blocks[Math.max(0, i - 1)]?.id || null;
         renderBlocks();
         renderLayers();
         renderBlockPanel();
+        pushHistory();
+        if (host) onSave(structuredClone(work));
     }
 
-    function selectBlock(id) {
-        selectedId = id;
+    function selectBlock(id, reveal = false) {
+        if (id && host) keyAnchor.focus({preventScroll:true});
+        const previous = selectedId;
         if (id) showLayers?.();
-        renderBlocks();
-        renderLayers();
-        renderBlockPanel();
+        selectedId = id;
+        const structuralChange = work.blocks.length !== blocksLayer.childElementCount || (id && id !== backgroundId && !blockElement(id));
+        if (previous !== id || structuralChange) {
+            if (structuralChange) {
+                renderBlocks();
+                renderLayers();
+            } else {
+                for (const div of blocksLayer.children) {
+                    const active = div.dataset.id === id;
+                    div.classList.toggle("is-selected", active);
+                    if (active) addHandles(div, getSelected());
+                    else div.querySelectorAll(".ts-ideoe-handle").forEach(handle => handle.remove());
+                }
+                for (const row of layersList.children) row.classList.toggle("is-selected", row.dataset.id === id);
+            }
+            renderBlockPanel();
+        }
+        if (host && (previous !== id || reveal)) blockPanel.scrollTop = 0;
     }
 
     // ── Inspector ───────────────────────────────────────────────────────── //
@@ -1508,7 +1682,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     }
 
     function browseTemplates() {
-        openTemplateLibrary(overlay, layouts, work.layout_id, work.hld_brief_v, language || work.language, (layout, variant, artwork) => {
+        openTemplateLibrary(overlay, libraries.templates, layouts, work.layout_id, work.hld_brief_v, uiLanguage(), (layout, variant, artwork) => {
             applyLayout(layout, variant);
             if (artwork) {
                 work.catalogArtwork = artwork;
@@ -1516,37 +1690,54 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
                 syncCatalogArtwork();
             }
             showLayers?.();
-            if (host) onSave(structuredClone(work));
+            if (host) { pushHistory(); onSave(structuredClone(work)); }
         });
     }
 
-    function applyLayout(L, variant) {
-        delete work.catalogArtwork;
-        const cover = variant?.sectionCover;
-        const inst = instantiateLayout(cover ? { ...L, blocks: variant.coverBlocks, aspect_ratio: variant.coverAspect } : L, work.language);
+    function beginTemplate() {
+        delete work.separate_scene;
+        delete work.hld_stale;
+        delete work.hld_scene_only;
+        delete work.hld_template_prompt;
+        delete work.hld_template_background;
+        delete work.hld_brief_v;
+        delete work.hld_cover_subject;
+        delete work.background_explicit;
+        work.templateRevision = makeBlockId();
         work.ref = null;
         work.ref_cleared = true;
+        delete work.ref_explicit;
+        delete work.ref_hidden;
         renderReference();
+        showLayout?.();
+        onTemplateSelected?.();
+    }
+
+    function applyLayout(L, variant) {
+        beginTemplate();
+        delete work.catalogArtwork;
+        delete work.formatFrame;
+        const cover = variant?.sectionCover;
+        const inst = instantiateLayout(cover ? { ...L, blocks: variant.coverBlocks, aspect_ratio: variant.coverAspect } : L, work.language);
         work.layout_id = L.id;
         work.blocks = inst.blocks;
         userSetSubjects.clear();  // fresh layout → fresh objects; drop stale ownership
-        work.aspect_ratio = inst.aspect_ratio;
-        if (cover || L.megapixels != null) work.megapixels = L.megapixels ?? (1024 * 1024 / 1e6);
+        work.aspect_ratio = templateAspect(L) || inst.aspect_ratio;
+        if (LAYOUT_BRIEFS[L.id] || L.megapixels != null)
+            work.megapixels = L.megapixels ?? DEFAULT_MEGAPIXELS;
         if (inst.background) work.background = inst.background;
         // Default the Main idea to this layout's first curated brief (so the
         // dropdown opens on a strong, on-theme idea); fall back to the
         // layout's own high_level_description for layouts without briefs.
         const briefs = LAYOUT_BRIEFS[L.id];
-        if (cover) {
-            onCoverSelected?.();
+        if (briefs?.length) {
+            if (cover) onCoverSelected?.();
             work.style = {};
             work.background = "";
             work.background_palette = [];
-            applyBrief(variant);
-        } else if (briefs?.length) applyBrief(briefs[0]);  // full default scene: look + objects + texts
-        else if (inst.high_level_description) work.high_level_description = inst.high_level_description;
-        if (!cover && variant && variant !== briefs?.[0]) applyBrief(variant);
-        selectedId = work.blocks[0]?.id || null;
+            applyBrief(variant || briefs[0]);
+        } else work.high_level_description = inst.high_level_description || "";
+        selectedId = host ? null : work.blocks[0]?.id || null;
         layoutArtboard();
         renderBlocks();
         renderLayers();
@@ -1562,7 +1753,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         sel.dataset.layoutPicker = "";
         const none = el("option", null, tr("layout_none")); none.value = ""; sel.appendChild(none);
         layouts.forEach((L) => {
-            const o = el("option", null, localizedName(L, work.language) + (L.custom ? ` (${tr("custom_tag")})` : ""));
+            const o = el("option", null, localizedName(L, uiLanguage()) + (L.custom ? ` (${tr("custom_tag")})` : ""));
             o.value = L.id;
             if (L.id === work.layout_id) o.selected = true;
             sel.appendChild(o);
@@ -1578,7 +1769,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         card.appendChild(r);
         if (host) r.hidden = true;
         const cur = layouts.find((x) => x.id === work.layout_id);
-        if (cur) card.appendChild(el("div", "ts-ideoe-hint", localizedDesc(cur, work.language)));
+        if (cur) card.appendChild(el("div", "ts-ideoe-hint", localizedDesc(cur, uiLanguage())));
         briefRow(card);  // Main idea — sits right after the layout it belongs to
         magicControl?.(card);
         if (presets?.designs?.length) {
@@ -1627,7 +1818,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         tip(sel, tipKey);
         const optNone = el("option", null, tr("opt_none")); optNone.value = "__none__"; sel.appendChild(optNone);
         presets.forEach((p) => {
-            const o = el("option", null, p[work.language] || p.en); o.value = p.id; sel.appendChild(o);
+            const o = el("option", null, p[uiLanguage()] || p.en); o.value = p.id; sel.appendChild(o);
         });
         const optCustom = el("option", null, tr("opt_custom")); optCustom.value = "__custom__"; sel.appendChild(optCustom);
         const prompt = el("textarea", "ts-ideoe-prompt"); prompt.rows = 2;
@@ -1663,7 +1854,10 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         // (so a direct style pick fills those rows too). In the idea flow applyBrief
         // overrides them right after with the idea's named mood/lighting sub-presets.
         if (s.aesthetics) work.style.aesthetics = s.aesthetics;
-        if (s.lighting) work.style.lighting = s.lighting;
+        if (s.lighting) {
+            work.style.lighting = s.lighting;
+            delete work.style.lighting_explicit;
+        }
         work.style.photo = s.photo || "";
         work.style.art_style = s.art_style || "";
         work.style.color_palette = Array.isArray(s.color_palette) ? s.color_palette.slice() : [];
@@ -1677,6 +1871,8 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     // Blocks the user has manually overridden are left untouched.
     function applyBrief(brief) {
         if (!brief) return;
+        const bg = BG_BY_ID[brief.background_id];
+        const background = brief.sceneBackground || bg?.v || brief.background || "";
         if (brief.replace_template_text) {
             const roles = new Set((LAYOUT_BRIEFS[work.layout_id] || []).flatMap(item => (item.texts || []).map(t => t.role)));
             const wanted = new Set(brief.texts.map(t => t.role));
@@ -1689,11 +1885,16 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
             if (!work.blocks.some(b => b.id === selectedId)) selectedId = work.blocks[0]?.id || null;
         }
         if (brief.v) {
-            // The idea's own words, with its on-image text in the design's
-            // language; hld_brief_v remembers which idea it came from, so a
-            // later edit of the layers can be told from an untouched idea.
-            work.high_level_description = localizeBriefHld(brief, work.language);
+            delete work.hld_scene_only;
+            delete work.hld_stale;
+            delete work.background_explicit;
+            work.separate_scene = !!brief.scene;
+            work.high_level_description = brief.scene || localizeBriefHld(brief, work.language, background);
             work.hld_brief_v = brief.v;
+            work.hld_template_background = background;
+            work.hld_template_prompt = work.high_level_description;
+            if (brief.sectionCover) work.hld_cover_subject = brief.objects[0].desc;
+            else delete work.hld_cover_subject;
         }
         if (brief.style_preset_id) applyStylePresetById(brief.style_preset_id);
         // Named sub-presets — set each field to the preset's own text/colours so the
@@ -1703,12 +1904,10 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         if (mood) work.style.aesthetics = mood.v;
         const light = LIGHT_BY_ID[brief.lighting_id];
         if (light) work.style.lighting = light.v;
-        const bg = BG_BY_ID[brief.background_id];
+        work.background = brief.scene ? background : "";
         if (bg) {
-            work.background = bg.v;
             work.background_palette = Array.isArray(bg.colors) ? bg.colors.slice() : [];
-        } else if (brief.background) {
-            work.background = brief.background;  // fallback for an un-mapped idea
+        } else if (background) {
             work.background_palette = brief.palette?.slice(0, 1) || [];
         }
         const objByRole = {};
@@ -1720,6 +1919,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
             if (b.type === "obj" && Object.prototype.hasOwnProperty.call(objByRole, b.role)) {
                 const subject = objByRole[b.role];
                 b.desc = subject.desc || "";
+                b.template_desc = b.desc;
                 if (subject.rect) b.rect = { ...subject.rect };
             } else if (b.type === "text" && Object.prototype.hasOwnProperty.call(txtByRole, b.role)) {
                 const tx = txtByRole[b.role];
@@ -1771,11 +1971,11 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         const sel = el("select");
         tip(sel, "hld_hint");
         const optNone = el("option", null, tr("opt_none")); optNone.value = "__none__"; sel.appendChild(optNone);
-        briefs.forEach((b, i) => { const o = el("option", null, b[work.language] || b.en); o.value = String(i); sel.appendChild(o); });
+        briefs.forEach((b, i) => { const o = el("option", null, b[uiLanguage()] || b.en); o.value = String(i); sel.appendChild(o); });
         const optCustom = el("option", null, tr("opt_custom")); optCustom.value = "__custom__"; sel.appendChild(optCustom);
         const custom = el("input"); custom.type = "text"; custom.placeholder = tr("opt_custom"); custom.style.marginTop = "5px";
         const cur = work.high_level_description || "";
-        const idx = briefs.findIndex((b) => b.v === cur || localizeBriefHld(b, work.language) === cur);
+        const idx = briefs.findIndex((b) => b.v === cur || (b.scene === cur && b.v === work.hld_brief_v) || localizeBriefHld(b, work.language) === cur);
         sel.value = !cur ? "__none__" : idx >= 0 ? String(idx) : "__custom__";
         custom.value = cur;
         custom.style.display = sel.value === "__custom__" ? "" : "none";
@@ -1788,7 +1988,14 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
                 const next = briefs[Number(sel.value)];
                 if (next.sectionCover || work.blocks.some(b => b.role === "section_artwork")) {
                     applyLayout(layouts.find(l => l.id === work.layout_id), next);
-                } else applyBrief(next);
+                } else {
+                    beginTemplate();
+                    delete work.formatFrame;
+                    work.aspect_ratio = templateAspect({id:work.layout_id}) || work.aspect_ratio;
+                    applyBrief(next);
+                    layoutArtboard();
+                    updateDimsReadout();
+                }
                 custom.style.display = "none";
             }
             renderBlocks();
@@ -1809,6 +2016,55 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     // then curated preset dropdowns (art style, mood, lighting, background) and
     // the image palette. Placement lives in the Layout card above; together they
     // are the design's two components.
+    function sceneBackground() {
+        if (work.background_explicit || work.background) return work.background || "";
+        return work.hld_stale || (work.hld_template_prompt && work.high_level_description === work.hld_template_prompt)
+            ? work.hld_template_background || "" : "";
+    }
+
+    function refreshBackground() {
+        const description = sceneBackground();
+        backgroundSummary.textContent = description || (work.background_palette || []).join(" · ") || tr("opt_none");
+        backgroundRow.title = description || tr("background_hint");
+        backgroundSwatch.style.background = paletteGradientCss(work.background_palette || [], {alpha:1, mesh:false}) || "var(--ts-surface)";
+        backgroundRow.setAttribute("aria-pressed", String(selectedId === backgroundId));
+    }
+
+    function backgroundControls(card) {
+        presetSelectRow(card, "background", "background_hint", BACKGROUND_PRESETS,
+            sceneBackground, value => {
+                const inherited = work.hld_template_background;
+                // A manual replacement must not keep the catalog's dominant background color.
+                if (!work.background_explicit && inherited && sceneBackground() === inherited && value !== inherited) {
+                    work.background_palette = [];
+                    palette.dispatchEvent(new Event("palettechange"));
+                }
+                if (!work.separate_scene && inherited && (work.high_level_description === work.hld_template_prompt ||
+                    (work.hld_scene_only && work.high_level_description === inherited))) {
+                    work.high_level_description = work.high_level_description.replace(inherited, "").trim();
+                    work.hld_template_prompt = work.hld_template_prompt?.replace(inherited, "").trim();
+                    work.hld_template_background = "";
+                    if (layerIdea) layerIdea.value = work.high_level_description;
+                }
+                work.background = value;
+                work.background_explicit = true;
+                refreshBackground();
+            },
+            preset => {
+                work.background_palette = preset?.colors?.slice() || [];
+                palette.dispatchEvent(new Event("palettechange"));
+                refreshBackground();
+            });
+        const palette = paletteRow(card, "background_colors", "background_colors_hint", ELEMENT_PALETTE_CAP,
+            () => work.background_palette, colors => {
+                work.background = sceneBackground();
+                work.background_explicit = true;
+                work.background_palette = colors;
+                refreshBackground();
+                onStyleChange();
+            });
+    }
+
     function styleCard() {
         const card = el("div", "ts-ideoe-card");
         card.appendChild(el("h3", null, tr("card_style")));
@@ -1817,14 +2073,10 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         presetSelectRow(card, "aesthetics", "aesthetics_hint", MOOD_PRESETS,
             () => work.style.aesthetics, (v) => { work.style.aesthetics = v; });
         presetSelectRow(card, "lighting", "lighting_hint", LIGHTING_PRESETS,
-            () => work.style.lighting, (v) => { work.style.lighting = v; });
+            () => work.style.lighting, (v) => { work.style.lighting = v; work.style.lighting_explicit = true; });
         paletteRow(card, "lighting_colors", "lighting_colors_hint", ELEMENT_PALETTE_CAP,
             () => work.style.lighting_palette, (n) => { work.style.lighting_palette = n; onStyleChange(); });
-        presetSelectRow(card, "background", "background_hint", BACKGROUND_PRESETS,
-            () => work.background, (v) => { work.background = v; },
-            (p) => { work.background_palette = p && Array.isArray(p.colors) ? p.colors.slice() : []; });
-        paletteRow(card, "background_colors", "background_colors_hint", ELEMENT_PALETTE_CAP,
-            () => work.background_palette, (n) => { work.background_palette = n; onStyleChange(); });
+        if (!host) backgroundControls(card);
 
         // Colors for the WHOLE image (also tints the artboard preview).
         paletteRow(card, "image_palette", "image_palette_hint", IMAGE_PALETTE_CAP,
@@ -1842,7 +2094,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         tip(sel, "tip_visual_style");
         const none = el("option", null, tr("opt_none")); none.value = ""; sel.appendChild(none);
         stylePresets.forEach((s) => {
-            const o = el("option", null, localizedName(s, work.language));
+            const o = el("option", null, localizedName(s, uiLanguage()));
             o.value = s.id;
             if (s.id === work.style.preset_id) o.selected = true;
             sel.appendChild(o);
@@ -1872,9 +2124,11 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     // lighting color set.
     function paletteRow(card, labelKey, hintKey, cap, getArr, setArr) {
         const r = row2(labelKey, { n: cap });
-        r.appendChild(buildPalette(getArr, setArr, cap, language || work.language));
+        const palette = buildPalette(getArr, setArr, cap, uiLanguage());
+        r.appendChild(palette);
         card.appendChild(r);
         if (hintKey) card.appendChild(el("div", "ts-ideoe-hint", tr(hintKey, { n: cap })));
+        return palette;
     }
 
     function row2(labelKey, vars) {
@@ -1883,34 +2137,69 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         return r;
     }
 
-    // Object preset dropdown — one-click popular subjects (characters + hero
-    // objects). Replaces the obj desc and updates the canvas + layers live.
     function objectPresetRow(card, sel, descEl) {
-        const r = row("object_preset");
-        const dd = el("select");
-        tip(dd, "tip_object_preset");
-        const optNone = el("option", null, tr("opt_none")); optNone.value = "__none__"; dd.appendChild(optNone);
-        OBJECT_PRESETS.forEach((p) => { const o = el("option", null, p[work.language] || p.en); o.value = p.id; dd.appendChild(o); });
-        const match = OBJECT_PRESETS.find((p) => p.v === (sel.desc || ""));
-        dd.value = match ? match.id : "__none__";
-        dd.addEventListener("change", () => {
-            const p = OBJECT_PRESETS.find((x) => x.id === dd.value);
-            if (!p) return;
-            sel.desc = p.v;
-            descEl.value = p.v;
-            userSetSubjects.add(sel.id);  // user owns this object now — briefs won't overwrite it
+        const lang = uiLanguage();
+        const title = studioText(lang, "objectLibrary");
+        const picker = el("button", "ts-ui-btn studio-object-launch");
+        picker.type = "button";
+        picker.ariaHasPopup = "dialog";
+        tip(picker, "tip_object_preset");
+        const preview = el("img");
+        preview.alt = "";
+        const label = el("span");
+        picker.append(preview, label);
+        const selected = () => objectPresets.find(item => item.desc_snippet === sel.desc);
+        function refresh() {
+            const item = selected();
+            preview.hidden = !item;
+            if (item) preview.src = objectArtwork(item.id);
+            else preview.removeAttribute("src");
+            label.textContent = item ? title + " · " + localizedName(item, lang) : title;
+        }
+        descEl.addEventListener("input", refresh);
+        const variants = LAYOUT_BRIEFS[work.layout_id] || [];
+        const variant = variants.findIndex(brief => brief.v === work.hld_brief_v);
+        picker.onclick = () => openObjectLibrary(overlay, libraries.objects, work.layout_id, variant, selected()?.id, lang, item => {
+            if (item.desc_snippet === sel.desc) return;
+            pushHistory();
+            sel.desc = descEl.value = item.desc_snippet;
+            userSetSubjects.add(sel.id);
+            refresh();
             renderBlocks();
             renderLayers();
+            pushHistory();
+            if (host) onSave(structuredClone(work));
         });
-        r.appendChild(dd);
-        card.appendChild(r);
+        refresh();
+        card.append(picker);
     }
 
-
+    const expandedOptions = inspectorState?.expanded || new Set();
     function blockCard() {
+        if (host && selectedId === backgroundId) {
+            const panel = el("div", "ts-ideoe-card");
+            backgroundControls(panel);
+            return panel;
+        }
         const sel = getSelected();
         if (!sel) { bboxReadoutEl = null; return el("div", "ts-ideoe-empty", tr("select_block")); }
-        const card = el("div", "ts-ideoe-card");
+        let card = el("div", "ts-ideoe-card");
+        const outerCard = card;
+        function advancedOptions(title) {
+            if (!host) return;
+            const details = el("details", "studio-layer-options");
+            details.open = expandedOptions.has(sel.id);
+            details.append(el("summary", null, tr(title)));
+            details.ontoggle = () => {
+                if (!details.isConnected) return;
+                if (details.open) expandedOptions.add(sel.id);
+                else expandedOptions.delete(sel.id);
+            };
+            card = el("div", "studio-layer-options-body");
+            details.append(card);
+            outerCard.append(details);
+            card.append(bboxRow);
+        }
         card.appendChild(el("h3", null, sel.type === "obj" ? tr("block_obj_title") : tr("block_text_title")));
 
         const bboxRow = el("div", "ts-ideoe-bbox");
@@ -1919,28 +2208,35 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         updateBboxReadout();
 
         if (sel.type === "obj") {
+            if (objectReference) {
+                const slot = el("div", "studio-character-choice");
+                card.append(slot);
+                objectReference(slot, sel);
+            }
             const dRow = row("obj_desc");
             const ta = el("textarea");
             tip(ta, "tip_obj_desc");
             ta.value = sel.desc || "";
-            ta.addEventListener("input", () => { sel.desc = ta.value; renderBlocks(); renderLayers(); });
+            ta.addEventListener("input", () => { sel.desc = ta.value; updateContent(sel); });
             dRow.appendChild(ta);
-            objectPresetRow(card, sel, ta);  // preset dropdown above the description
+            objectPresetRow(card, sel, ta);
             card.appendChild(dRow);
+            advancedOptions("object_options");
             const palRow = row2("block_palette", { n: ELEMENT_PALETTE_CAP });
-            palRow.appendChild(buildPalette(() => sel.color_palette, (n) => { sel.color_palette = n; renderBlocks(); }, ELEMENT_PALETTE_CAP, language || work.language));
+            palRow.appendChild(buildPalette(() => sel.color_palette, (n) => { sel.color_palette = n; renderBlocks(); }, ELEMENT_PALETTE_CAP, uiLanguage()));
             card.appendChild(palRow);
-            return card;
+            return outerCard;
         }
 
         if (host) {
-            const literal = el("label", "ts-ideoe-row", (language || work.language) === "ru" ? "Текст" : "Text");
+            const literal = el("label", "ts-ideoe-row", studioText(uiLanguage(), "layerText"));
             const field = el("textarea");
             field.rows = 2;
             field.value = sel.text || "";
-            field.oninput = () => { sel.text = field.value; renderBlocks(); renderLayers(); };
+            field.oninput = () => { sel.text = field.value; updateContent(sel); };
             literal.append(field);
             card.insertBefore(literal, bboxRow);
+            advancedOptions("text_options");
         }
         // "Стиль текста" — the ONE styling dropdown. Each option is a complete
         // typographic style (font_preset_id → desc_snippet, the only lever
@@ -1949,7 +2245,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         const fontRow = row("font_preset");
         const fontSel = el("select");
         fontList.forEach((f) => {
-            const o = el("option", null, localizedName(f, work.language));
+            const o = el("option", null, localizedName(f, uiLanguage()));
             o.value = f.id;
             fontSel.appendChild(o);
         });
@@ -1961,6 +2257,19 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         const fontPrompt = el("textarea", "ts-ideoe-prompt"); fontPrompt.rows = 2;
         tip(fontPrompt, "tip_font_prompt");
         const hasOverride = () => !!String(sel.font_desc || "").trim();
+        let picker, specimen, pickerLabel;
+        const updatePicker = () => {
+            if (!picker) return;
+            const lang = uiLanguage();
+            const chosen = fontMap[fontSel.value];
+            const current = chosen ? localizedName(chosen, lang) : tr("opt_custom");
+            pickerLabel.textContent = studioText(lang, "fontLabel") + " · " + current;
+            specimen.hidden = !chosen?.category || sel.font_preset_id !== chosen.id;
+            if (!specimen.hidden) {
+                specimen.src = fontArtwork(chosen.id);
+                specimen.alt = studioText(lang, "fontSpecimen") + " · " + current;
+            } else specimen.removeAttribute("src");
+        };
         // A desc that came verbatim from a pasted caption (raw_desc) is shown
         // and edited right here; it stays verbatim while only its prose changes.
         const isRaw = () => !!String(sel.raw_desc || "").trim();
@@ -1978,60 +2287,147 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
             fontPrompt.value = sel.font_desc;
         };
         fontSel.addEventListener("change", () => {
+            const choice = fontSel.value;
+            const previousBacking = fontMap[sel.font_preset_id]?.backing;
+            const backing = fontMap[choice]?.backing;
             leaveRaw();
-            if (fontSel.value === "__custom__") { sel.font_desc = String(sel.font_desc || "").trim() || resolveSnippet(); fontPrompt.value = sel.font_desc; fontPrompt.focus(); }
-            else { sel.font_preset_id = fontSel.value; sel.font_desc = ""; fontPrompt.value = resolveSnippet(); }
+            fontSel.value = choice;
+            if (choice === "__custom__") { sel.font_desc = String(sel.font_desc || "").trim() || resolveSnippet(); fontPrompt.value = sel.font_desc; fontPrompt.focus(); }
+            else { sel.font_preset_id = choice; sel.font_desc = ""; fontPrompt.value = resolveSnippet(); }
+            if (backing) {
+                const leg = sel.legibility ??= {};
+                sel.before_backing ??= {color:sel.color, plate_color:sel.plate_color, outline:leg.outline, solid_block:leg.solid_block};
+                sel.color = backing.color;
+                sel.plate_color = backing.plate_color;
+                leg.outline = false;
+                leg.solid_block = true;
+            } else if (choice !== "__custom__" && previousBacking && sel.before_backing) {
+                const old = sel.before_backing;
+                if (sel.color === previousBacking.color) sel.color = old.color;
+                if (sel.plate_color === previousBacking.plate_color) sel.plate_color = old.plate_color;
+                if (sel.legibility?.solid_block) sel.legibility.solid_block = old.solid_block;
+                if (sel.legibility?.outline === false) sel.legibility.outline = old.outline;
+                delete sel.before_backing;
+            }
+            updatePicker();
             renderBlocks(); renderDescPreview();
+            if (choice !== "__custom__" && (backing || previousBacking)) {
+                pushHistory();
+                if (host) onSave(structuredClone(work));
+                renderBlockPanel();
+            }
         });
         fontPrompt.addEventListener("input", () => {
             if (isRaw()) sel.raw_desc = fontPrompt.value;
             else { sel.font_desc = fontPrompt.value; fontSel.value = "__custom__"; }
+            updatePicker();
             renderBlocks(); renderDescPreview();
         });
         fontRow.append(fontSel, fontPrompt);
         card.appendChild(fontRow);
+        if (host) {
+            const lang = uiLanguage();
+            picker = el("button", "ts-ui-btn studio-font-launch");
+            picker.type = "button";
+            picker.ariaHasPopup = "dialog";
+            specimen = el("img", "studio-font-specimen");
+            pickerLabel = el("span");
+            picker.append(specimen, pickerLabel);
+            updatePicker();
+            picker.onclick = () => openFontLibrary(overlay, libraries.fonts, fontList, fontSel.value, lang, f => {
+                fontSel.value = f.id;
+                fontSel.dispatchEvent(new Event("change", {bubbles:true}));
+                pushHistory();
+                onSave(structuredClone(work));
+            });
+            outerCard.insertBefore(picker, card.parentElement);
+        }
 
-        const textRow = row("text_literal");
-        const ta = el("textarea");
-        tip(ta, "tip_text_literal");
-        ta.value = sel.text || "";
-        ta.addEventListener("input", () => { sel.text = ta.value; renderBlocks(); renderLayers(); });
-        textRow.appendChild(ta);
-        card.appendChild(textRow);
+        if (!host) {
+            const textRow = row("text_literal");
+            const ta = el("textarea");
+            tip(ta, "tip_text_literal");
+            ta.value = sel.text || "";
+            ta.addEventListener("input", () => { sel.text = ta.value; updateContent(sel); });
+            textRow.appendChild(ta);
+            card.appendChild(textRow);
+        }
 
         const segRow = row("weight");
-        segRow.appendChild(tip(buildSegmented(WEIGHTS, () => sel.weight, (v) => { leaveRaw(); sel.weight = v; renderBlocks(); renderDescPreview(); }, (o) => segLabel("weight", o, work.language)), "tip_weight"));
+        segRow.appendChild(tip(buildSegmented(WEIGHTS, () => sel.weight, (v) => { leaveRaw(); sel.weight = v; renderBlocks(); renderDescPreview(); }, (o) => segLabel("weight", o, uiLanguage())), "tip_weight"));
         card.appendChild(segRow);
 
         const caseRow = row("case");
-        caseRow.appendChild(tip(buildSegmented(CASES, () => sel.case, (v) => { leaveRaw(); sel.case = v; renderBlocks(); renderDescPreview(); }, (o) => segLabel("case", o, work.language)), "tip_case"));
+        caseRow.appendChild(tip(buildSegmented(CASES, () => sel.case, (v) => { leaveRaw(); sel.case = v; renderBlocks(); renderDescPreview(); }, (o) => segLabel("case", o, uiLanguage())), "tip_case"));
         card.appendChild(caseRow);
 
         const colorRow = row("text_color");
-        const color = el("input"); color.type = "color"; color.value = normHex(sel.color) || "#FFFFFF";
+        colorRow.classList.add("studio-ink-row");
+        const colors = [
+            ["#FFFFFF", "Белый", "White"], ["#181818", "Графит", "Graphite"], ["#FFF3D6", "Слоновая кость", "Ivory"],
+            ["#FFD338", "Лимонный", "Lemon"], ["#FF783D", "Мандариновый", "Tangerine"], ["#E84952", "Кармин", "Carmine"],
+            ["#EA68A2", "Розовый", "Rose"], ["#A688FF", "Лавандовый", "Lavender"], ["#478BFF", "Васильковый", "Cornflower"],
+            ["#46D0C6", "Бирюзовый", "Turquoise"], ["#88D77A", "Зелёный", "Leaf green"], ["#BCC5D3", "Серебристый", "Silver"],
+        ];
+        const ru = uiLanguage() === "ru";
+        const controls = el("div", "studio-ink-controls");
+        const color = el("input");
+        color.type = "color";
+        color.ariaLabel = tr("text_color");
         tip(color, "tip_text_color");
-        color.addEventListener("input", () => { leaveRaw(); sel.color = color.value.toUpperCase(); renderBlocks(); renderDescPreview(); });
-        colorRow.appendChild(color);
-        card.appendChild(colorRow);
+        const hex = el("input");
+        hex.type = "text";
+        hex.maxLength = 7;
+        hex.ariaLabel = studioText(uiLanguage(), "hexTextColor");
+        hex.spellcheck = false;
+        const swatches = el("div", "studio-ink-swatches");
+        function showInk(value) {
+            color.value = value;
+            hex.value = value;
+            for (const button of swatches.children) button.setAttribute("aria-pressed", String(button.dataset.hex === value));
+        }
+        function applyInk(value) {
+            leaveRaw(); sel.color = value; showInk(value); updatePicker(); renderBlocks(); renderDescPreview();
+        }
+        for (const [value, nameRu, nameEn] of colors) {
+            const button = el("button");
+            button.type = "button";
+            button.dataset.hex = value;
+            button.title = button.ariaLabel = (ru ? nameRu : nameEn) + " " + value;
+            button.style.setProperty("--ink", value);
+            button.onclick = () => applyInk(value);
+            swatches.append(button);
+        }
+        color.oninput = () => applyInk(color.value.toUpperCase());
+        hex.onchange = () => {
+            const value = normHex("#" + hex.value.trim().replace(/^#/, ""));
+            if (value) applyInk(value);
+            else showInk(normHex(sel.color) || "#FFFFFF");
+        };
+        hex.onkeydown = event => { if (event.key === "Enter") hex.blur(); };
+        showInk(normHex(sel.color) || "#FFFFFF");
+        controls.append(color, hex);
+        colorRow.append(controls, swatches);
+        if (host) outerCard.insertBefore(colorRow, card.parentElement);
+        else card.append(colorRow);
 
         const legRow = row("legibility");
         const checks = el("div", "ts-ideoe-checks");
-        sel.legibility = sel.legibility || {};
         [["outline", "leg_outline", "tip_leg_outline"], ["solid_block", "leg_block", "tip_leg_block"]].forEach(([key, lblKey, tipKey]) => {
             const c = el("label", "ts-ideoe-check");
             tip(c, tipKey);
-            const cb = el("input"); cb.type = "checkbox"; cb.checked = !!sel.legibility[key];
+            const cb = el("input"); cb.type = "checkbox"; cb.checked = !!sel.legibility?.[key];
             // Rebuild the card so the matching color picker shows/hides, and the
             // outline/plate now render live on the canvas.
-            cb.addEventListener("change", () => { leaveRaw(); sel.legibility[key] = cb.checked; renderBlocks(); renderLayers(); renderBlockPanel(); });
-            c.append(cb, document.createTextNode(tr(lblKey)));
+            cb.addEventListener("change", () => { leaveRaw(); (sel.legibility ??= {})[key] = cb.checked; renderBlocks(); renderLayers(); renderBlockPanel(); });
+            c.append(cb, el("span", "studio-check-label", tr(lblKey)));
             checks.appendChild(c);
         });
         legRow.appendChild(checks);
         card.appendChild(legRow);
 
         // Per-effect colors — only shown when the effect is enabled.
-        if (sel.legibility.outline) {
+        if (sel.legibility?.outline) {
             const r = row("outline_color");
             const ci = el("input"); ci.type = "color"; ci.value = normHex(sel.outline_color) || "#000000";
             tip(ci, "tip_outline_color");
@@ -2039,7 +2435,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
             r.appendChild(ci);
             card.appendChild(r);
         }
-        if (sel.legibility.solid_block) {
+        if (sel.legibility?.solid_block) {
             const r = row("plate_color");
             const ci = el("input"); ci.type = "color"; ci.value = normHex(sel.plate_color) || "#1A1A1A";
             tip(ci, "tip_plate_color");
@@ -2052,7 +2448,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         tip(voRow, "tip_visual_only");
         const vo = el("input"); vo.type = "checkbox"; vo.checked = !!sel.visual_only;
         vo.addEventListener("change", () => { sel.visual_only = vo.checked; renderBlocks(); renderLayers(); renderDescPreview(); });
-        voRow.append(vo, document.createTextNode(tr("visual_only")));
+        voRow.append(vo, el("span", "studio-check-label", tr("visual_only")));
         card.appendChild(voRow);
 
         const ovRow = row("override");
@@ -2070,9 +2466,9 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         function renderDescPreview() {
             prev.textContent = sel.visual_only ? tr("visual_only_preview") : composeTextDesc(sel, fontMap);
         }
-        card._renderDescPreview = renderDescPreview;
+        outerCard._renderDescPreview = renderDescPreview;
         renderDescPreview();
-        return card;
+        return outerCard;
     }
 
     let currentBlockCard = null;
@@ -2084,14 +2480,8 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         inspectorScroll.appendChild(templateCard());
         if (host) {
             const doc = el("section", "ts-ideoe-card");
-            doc.append(el("h3", null, tr("general_settings")));
-            formatControl(doc, work.aspect_ratio, value => {
-                work.aspect_ratio = value;
-                layoutArtboard();
-                updateDimsReadout();
-                refitBlocks();
-                onSave(structuredClone(work));
-            });
+            doc.append(el("h3", null, tr("layout_settings")));
+            formatControl(doc, work.aspect_ratio, resizeLayout);
             doc.append(refBtn, refClear);
             inspectorScroll.append(doc);
         }
@@ -2104,10 +2494,29 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
 
     // The selected block's settings render in the LEFT column, under the layers
     // list — so switching blocks never scrolls the general-settings inspector.
+    function syncSelection() {
+        if (!host) return;
+        if (!selectedId && overview.scrollTop && layersPanel.classList.contains("studio-layer-active")) {
+            // Retain just enough space to keep the last visible rows anchored on deselection.
+            const free = layersPanel.getBoundingClientRect().bottom - layersFoot.getBoundingClientRect().bottom;
+            overview.style.setProperty("--overview-space", Math.max(0, Math.ceil(free)) + "px");
+        } else if (selectedId) overview.style.removeProperty("--overview-space");
+        layersPanel.classList.toggle("studio-layer-active", !!selectedId);
+        refreshBackground();
+        const active = getSelected();
+        const ref = active?.type === "obj" && characterPreview?.(active.id, active.role);
+        for (const card of layersPanel.querySelectorAll(".studio-character-card"))
+            card.classList.toggle("is-bound", !!ref && card.dataset.characterId === ref.characterId);
+    }
     function renderBlockPanel() {
+        syncSelection();
+        if (inspectorState) rememberFields(blockPanel, inspectorState);
         blockPanel.innerHTML = "";
+        blockPanel.dataset.inspectorScope = "layer-" + selectedId;
+        if (inspectorState) inspectorState.selected = selectedId;
         currentBlockCard = blockCard();
         blockPanel.appendChild(currentBlockCard);
+        if (inspectorState) restoreFields(blockPanel, inspectorState, false);
         parkFocus();  // the rebuild may have removed the focused field
     }
 
@@ -2151,7 +2560,21 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     delBtn.addEventListener("click", deleteSelected);
     undoBtn.addEventListener("click", performUndo);
     redoBtn.addEventListener("click", performRedo);
-    aspectSel.addEventListener("change", () => { work.aspect_ratio = aspectSel.value; layoutArtboard(); renderBlocks(); updateDimsReadout(); });
+    function resizeLayout(value) {
+        showLayout?.();
+        syncCatalogArtwork();
+        changeLayoutAspect(work, value);
+        if (work.catalogArtwork) previewSignature = visualState();
+        if (layerIdea && layerIdea.value !== work.high_level_description)
+            layerIdea.value = work.high_level_description || "";
+        layoutArtboard();
+        renderBlocks();
+        updateBboxReadout();
+        updateDimsReadout();
+        schedulePreview();
+        if (host) onSave(structuredClone(work));
+    }
+    aspectSel.addEventListener("change", () => resizeLayout(aspectSel.value));
     mpInput.addEventListener("input", () => {
         let mp = parseFloat(mpInput.value);
         if (!(mp > 0)) mp = DEFAULT_MEGAPIXELS;
@@ -2175,6 +2598,15 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         // underlay. Keep document settings the user set: aspect / MP / language.
         work.blocks = [];
         work.layout_id = "";
+        delete work.separate_scene;
+        delete work.hld_stale;
+        delete work.hld_scene_only;
+        delete work.hld_template_prompt;
+        delete work.hld_template_background;
+        delete work.hld_brief_v;
+        delete work.hld_cover_subject;
+        delete work.background_explicit;
+        delete work.formatFrame;
         work.background = "";
         work.background_palette = [];
         work.high_level_description = "";
@@ -2222,8 +2654,8 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     document.addEventListener("paste", onPaste);
 
     stageWrap.addEventListener("pointerdown", (e) => {
-        if (host && !overlay.contains(document.activeElement)) return; if (inlineEl) return;  // an open inline editor commits via its own document listener
-        if (e.target === stageWrap || e.target === stage || e.target === artboard || e.target === grid) selectBlock(null);
+        if (inlineEl) return;
+        if ([stageWrap, stage, artboard, grid, blocksLayer].includes(e.target)) selectBlock(null);
     });
 
     function close() {
@@ -2240,7 +2672,9 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         window.removeEventListener("keydown", onKey, true);
         resizeObserver.disconnect();
         clearInterval(jsonTimer);
-        clearTimeout(styleJsonTimer);
+        clearTimeout(previewTimer);
+        clearTimeout(saveTimer);
+        if (node?._tsFlushInput === flushInput) delete node._tsFlushInput;
         overlay.remove();
     }
     function commit() {
@@ -2260,7 +2694,8 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     function onKey(e) {
         if (e.target.closest?.("dialog")) return;
         const stop = () => { e.preventDefault(); e.stopPropagation(); };
-        if (host && !overlay.contains(document.activeElement)) return; if (inlineEl) return;
+        if (host && !overlay.contains(document.activeElement) && !host.parentElement.querySelector(".studio-history")?.contains(document.activeElement)) return;
+        if (inlineEl) return;
         if (e.key === "Escape" && !host) { e.stopPropagation(); close(); return; }
         // Don't hijack shortcuts while typing in a REAL panel field — let native
         // copy/paste/delete work there. The hidden keyAnchor is ours: with focus
@@ -2268,9 +2703,10 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         // (which skips text-field targets) stays out of the graph.
         const active = document.activeElement;
         const tag = active?.tagName;
-        if ((tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") && active !== keyAnchor) return;
+        if ((tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || active?.isContentEditable) && active !== keyAnchor) return;
         if (e.key === "Delete" || e.key === "Backspace") {
-            if (getSelected()) { stop(); deleteSelected(); }
+            stop();
+            if (!e.repeat && getSelected()) deleteSelected();
             return;
         }
         const mod = e.ctrlKey || e.metaKey;
@@ -2292,7 +2728,14 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     // (workflow switch / node deletion) — see _tsIdeoCleanup in _ideogram_node.js.
     if (node && !host) node._tsIdeoEditorClose = close;
 
-    const resizeObserver = new ResizeObserver(() => { layoutArtboard(); refitBlocks(); });
+    let resizeFrame;
+    const resizeObserver = new ResizeObserver(() => {
+        if (resizeFrame) return;
+        resizeFrame = requestAnimationFrame(() => {
+            resizeFrame = 0;
+            if (!closed) { layoutArtboard(); refitBlocks(); }
+        });
+    });
     resizeObserver.observe(stageWrap);
 
     // ── Initial paint (synchronous + retry; robust to layout timing) ────── //
@@ -2304,6 +2747,7 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
     renderLayers();
     renderBlockPanel();
     fullRender();
+    updateHistoryButtons();
     requestAnimationFrame(() => { if (!closed) fullRender(); });
     let layoutAttempts = 0;
     (function ensureLaidOut() {
@@ -2312,21 +2756,60 @@ export function openIdeogramEditor(node, { design, presets, onSave, onCoverSelec
         fullRender();
         setTimeout(ensureLaidOut, 50);
     })();
+    function flushInput() {
+        if (!saveTimer || closed) return;
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        pushHistory(pendingField);
+        onSave(structuredClone(work));
+    }
+    let pendingField;
     if (host) {
+        node._tsFlushInput = flushInput;
         const flush = () => {
             if (inlineEl) inlineEl.blur();
+            flushInput();
             syncHldStale();
             syncCatalogArtwork();
-            onSave(JSON.parse(JSON.stringify(work)));
+            onSave(structuredClone(work));
         };
-        const remember = () => queueMicrotask(() => {
-            if (closed) return;
-            syncCatalogArtwork();
-            onSave(JSON.parse(JSON.stringify(work)));
+        function remember(event) {
+            if (event.target.closest("dialog")) return;
+            if (event.type === "input" && event.target.matches("textarea, input[type=text], [contenteditable]")) {
+                if (pendingField !== event.target) flushInput();
+                clearTimeout(previewTimer);
+                pendingField = event.target;
+                clearTimeout(saveTimer);
+                saveTimer = setTimeout(flushInput, 180);
+                syncCatalogArtwork();
+                return;
+            }
+            queueMicrotask(() => {
+                if (closed) return;
+                flushInput();
+                pushHistory();
+                onSave(structuredClone(work));
+            });
+        }
+        overlay.addEventListener("focusout", flushInput);
+        overlay.addEventListener("keyup", event => {
+            if (event.ctrlKey || event.metaKey || event.key === "Delete" || event.key === "Backspace") {
+                if (!event.target.matches("input, textarea, [contenteditable]")) remember(event);
+            }
         });
-        for (const event of ["input", "change", "click", "pointerup", "keyup"]) overlay.addEventListener(event, remember);
-        host.parentElement.querySelector(".studio-history")?.addEventListener("click", remember);
-        return {flush, close, browseTemplates, setMegapixels(value) {
+        for (const event of ["input", "change", "click"]) overlay.addEventListener(event, remember, true);
+        function refreshCharacters() {
+            syncSelection();
+            const slot = blockPanel.querySelector(".studio-character-choice");
+            const block = getSelected();
+            if (slot && block?.type === "obj") {
+                slot.replaceChildren();
+                objectReference(slot, block);
+            }
+            renderBlocks();
+            renderLayers();
+        }
+        return {flush, close, refreshCharacters, placeCharacter, browseTemplates, checkpoint:pushHistory, focusCanvas:() => keyAnchor.focus({preventScroll:true}), setMegapixels(value) {
             work.megapixels = value;
             updateDimsReadout();
             flush();

@@ -1,6 +1,6 @@
 // TS_IdeogramDesignerStandalone front-end entry point. UI logic lives in
-// ./_ideogram_node.js (in-node preview) and ./_ideogram_editor.js (modal
-// editor); this module only registers the extension under a stable ID and
+// ./_ideogram_node.js (launcher) and ./_studio.js (full-screen studio).
+// This module registers the extension under a stable ID and
 // wires the DOM widget on node creation / workflow restore. Pattern mirrors
 // js/image/sam_media_loader/ts-sam-media-loader.js.
 

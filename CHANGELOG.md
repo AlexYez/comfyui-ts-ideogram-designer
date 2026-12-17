@@ -2,6 +2,24 @@
 
 [Руководство на русском](README.md) · [English guide](README.en.md)
 
+## 1.1.0 — 2026-12-17
+
+### Русский
+
+- В Дизайнере Prompt Enhance переводит описания и уточняет детали объектов за один запрос. Текст надписей и координаты берутся из макета.
+- Фон редактируется отдельно. Исправлено размещение заголовков и подписей в макетах с персонажами.
+- Добавлены каталоги объектов, начертаний и стилей. Можно сочетать до трёх стилей и группировать фотографии одного персонажа.
+- В режиме редактирования улучшена растушёвка границ маски и добавлен переключатель Snapback.
+- Для Fast подключите модель с LoRA к входу fast_model. В обновлённом примере Fast использует DMD2 и 3 шага, Standard использует базовую модель и 12 шагов.
+
+### English
+
+- Designer now translates descriptions and refines object details in one Prompt Enhance request. The layout supplies exact lettering and coordinates.
+- Edit the background separately. Improved heading and caption placement in layouts with character references.
+- Browse objects, lettering and image styles. Combine up to three styles and group photos of the same person.
+- Improved mask feathering and added a Snapback toggle in Edit.
+- For Fast, connect a LoRA-patched model to fast_model. The updated example uses DMD2 with 3 steps for Fast and the base model with 12 steps for Standard.
+
 ## 1.0.0 — 2026-12-10
 
 ### Русский

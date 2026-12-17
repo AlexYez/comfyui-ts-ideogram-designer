@@ -18,7 +18,7 @@ A fullscreen Ideogram 4.6 studio inside ComfyUI. Generate an image from a prompt
    ```
 2. Use ComfyUI **0.48.0 or later** with built-in Ideogram 4.6 support and Python **3.10 or later**. The node uses NumPy, Pillow, SciPy and PyTorch. If a library is missing at startup, run `python -m pip install -r requirements.txt` from the package folder with the Python interpreter used by your ComfyUI installation.
 3. Restart ComfyUI, refresh the page and open the [example workflow](example_workflows/Ideogram%204.6%20Studio.json). Select your installed model files in the loaders using the table below.
-4. Click **Open Interface** on the **TS Ideogram Designer** node. For your first image, switch to **Generate**, enter a prompt, turn on **Preview** and click **Run** at the top right.
+4. Click **Open Interface** on the **TS Ideogram Designer** node. For your first image, switch to **Generate**, enter a prompt, select **Standard** and click **Run** at the top right.
 
 To update a Git installation, run `git pull --ff-only` in the package folder and restart ComfyUI.
 
@@ -29,6 +29,7 @@ The example workflow has the connections in place. Filenames and subfolders may 
 | Node input | Loader selection | Folder under `ComfyUI/models` |
 |---|---|---|
 | `model` | Ideogram 4.6 diffusion model | `diffusion_models` |
+| `fast_model` | Output of Load LoRA (Model Only), Fast only | `loras` |
 | `canvas_clip` | Qwen3-VL 8B, loader type `ideogram4`. Used for generation and layout recognition | `text_encoders` |
 | `magic_clip` | Branch the same encoder through the Magic Prompt LoRA. Set CLIP strength to 1 and model strength to 0 | `loras` for the LoRA |
 | `vae` | FLUX.2 VAE from the Ideogram workflow | `vae` |
@@ -40,33 +41,83 @@ Install [Artius Browser](https://github.com/AlexYez/comfyui-artius-browser) sepa
 
 Enter a prompt and choose an aspect ratio using the format icons. Choose square, 16:9, 9:16, 2:3, 3:2 or **Custom**. Drop one or more references from disk or Artius into the prompt area. Click any thumbnail to crop that reference.
 
-**Magic Prompt** below the prompt field enhances the description using its own encoder branch. The top progress bar tracks enhancement and then sampling. **Preview** uses 4 steps, while a regular run uses 12. Intermediate images appear on the canvas starting at step three.
+In **Generate** and **Edit**, use the large **+** for separate references. For another view of the same person, click the small **+** on their photo or drop an image onto the thumbnail. Its prompt link becomes a shared tag such as **@Character 1**. Drag any photo from the card into the prompt to insert that tag. Click the number on a standalone image to reference it individually. In Edit, the source occupies **image 1**, leaving four slots for additional photos.
+
+In Designer, **Prompt Enhance** translates descriptions and refines object details in one request to `canvas_clip`. The layout supplies exact lettering, positions and dimensions. Generate and Edit use `magic_clip`.
+
+### Image styles
+
+Open **Image styles** below **Prompt Enhance**. Browse 157 styles across 14 categories or search by style or category name in English or Russian. Each card shows the same subject for comparison. Only the style description goes to the model. The sample portrait never takes a reference slot.
+
+Choose up to three cards and click **Apply**. The first style is primary and the others add details. Click a selected card again to remove it, or remove it from the bottom of the gallery after switching categories. **×** in the inspector clears the entire selection. Each tab saves its selection in the workflow. Your original prompt stays editable.
+
+- **Generate** applies the style to the scene and includes it in Prompt Enhance when enabled.
+- **Designer** overrides the template look while retaining its palette, text and layer positions. Clear the style to restore the template look.
+- **Edit** applies the style to the image or masked region. Leave the prompt empty for a style change alone. For global lighting and color changes, try turning Snapback off.
+
+### Generation quality
+
+Select a profile beside Run. Each tab saves its own selection in the workflow.
+
+| Profile | Steps | Acceleration |
+|---|---:|---|
+| Fast | 3 (2–8) | [DMD2](https://huggingface.co/linoyts/Ideogram-4.6-dev-DMD2-2steps) |
+| Standard | 12 (4–16) | Original model |
+
+Connect the Ideogram MODEL output directly to `model` for Standard and also to **Load LoRA (Model Only)**. Connect the latter’s MODEL output to `fast_model`. The example uses LoRA strength 1. Adjust both step counts in Studio settings. They apply across all tabs and are saved in the workflow.
+
+For Fast, download `pytorch_lora_weights.safetensors` from the DMD2 repository into `ComfyUI/models/loras/ideogram`. Run the following command from this pack’s directory with ComfyUI’s Python. Select the resulting `_ComfyUI.safetensors` file in the loader. The 2 in the name refers to training. Studio defaults to 3 steps.
+
+```sh
+python tools/convert_dmd2.py ../../models/loras/ideogram/pytorch_lora_weights.safetensors
+```
+
+With the lock open, Studio picks a random seed before each run. Close the lock after a run to keep the last seed. Opening a workflow from a PNG restores that seed with the lock closed.
+
+Prompt Enhance uses the sampling seed. Switching between Fast and Standard alone does not invalidate the cache. In Designer, moving a layer updates its position without rewriting its description. The cache holds up to 32 results and clears when ComfyUI restarts.
 
 ![Generate tab with the prompt, aspect ratio controls and a generated orange mug](docs/images/en/generate.webp)
 
 ## Designer and templates
 
-Open **Templates** on the right. The library has 209 layouts in 19 sections. Each section starts with its selectable cover, followed by ten more designs. Search in English or Russian. Video covers use a widescreen 16:9 layout.
+Open **Templates** on the right. The library has 207 layouts in 20 sections. Each section starts with its selectable cover. Search in English or Russian. Video covers open at 16:9 and other built-in templates at 1:1.
+
+In **Advertising mockups**, choose a billboard, bus shelter, subway car, shop window or smartphone. Add a poster or product photo below Prompt. The first reference replaces the sample. To use a different reference, select it in the artwork block. The model redraws the image, so check fine print, logos and packaging details before publishing.
+
+Choose a format or **Custom** in Layout settings. Designer adjusts layer positions and sizes to the new canvas. For example, a wide product card places the product on the left and its name and price on the right. If you move a layer manually, the next format change uses the updated composition as its starting point.
 
 ![Template library with search, filters and section cover cards](docs/images/en/library.webp)
 
 - Select a card to load its composition, text and style. In **Layout**, add, move or remove text and object layers. Changing the aspect ratio keeps the composition on the canvas.
+- Select an **Object** layer and open **Object library** in the inspector. Browse 96 cards across 12 categories or select **For this template** to narrow the results. Search in English or Russian. Choosing a card replaces the layer description and preserves its position and size. Edit the description to fit your scene. For a specific person, assign their reference photos to the layer.
+- Select a text layer and click **Lettering** beneath its text to browse 122 Cyrillic specimens in ten categories. **With backplates** contains eight lettering and color combinations for titles over photos and video thumbnails. Selecting a card applies both the ink and the plate color. You can edit either in the inspector. Choosing a card applies its letterform description to that layer and shows the specimen below the lettering button. Refine the prompt under **Typography and effects**. Below the lettering control, choose one of 12 text colors, open the color picker, or enter a hex value.
+- Add one character card per person below the prompt. Select several photos of that person when creating the card or add more with its **+** button. You can drop photos from Artius Browser and crop each independently. The limit is five photos across all cards, for example three for one person and two for another.
+- Click a card name or drag any of its photos into the prompt to insert one tag, such as **@Character 2**, for all photos of that person. Drag the tag within the prompt to move it.
+- To place someone in a specific area, select an **Object** layer and use the thumbnail picker to assign a character. Their first photo appears inside the object. Unassigned characters are arranged from left to right. Describe outfit and pose in the object, and the scene, background and lighting in the shared prompt. With five portraits, all slots are used and the sampler omits the optional image guide built from canvas layers.
 - To work from an image, load an underlay and click **Recognize Layout**. Recognition replaces the current layout with editable layers and sets the canvas to the source aspect ratio. Toggle the underlay off to inspect the layers on their own.
 - Click **Run** to render. Switch back to **Layout** to keep editing. Selecting another template replaces the current composition.
 
+![Lettering library with generated Cyrillic type specimens](docs/images/en/lettering.webp)
+
+[Compare four lettering styles on the same generated cover](docs/images/ru/lettering-covers.jpg). The cards illustrate the letterforms. Check the rendered headline for spelling before publishing.
+
 ## Edit with a mask
 
-Load the original image and describe the change. To edit one area, paint over the object with the brush. Use the eraser to trim the mask. A circle previews the brush diameter as you adjust it. Leave the mask empty to edit the whole image.
+Drop a source image from Artius Browser or File Explorer onto the canvas, or click “Choose image” on the empty canvas. Describe the change in the Prompt field. To edit one area, paint over it with the Mask tool. Use the eraser to trim the selection. A circle previews the tool size as you adjust it. Leave the mask empty to edit the whole image.
 
-![Edit tab showing a brush mask on the mug, the edit instruction and brush size control](docs/images/en/edit.webp)
+![Edit tab showing a mask over the mug](docs/images/en/edit.webp)
 
-The model processes a crop around the mask with extra context. The generation resolution slider sets the working size of that crop. The node composites it back into the full-resolution original and feathers the edge inward, preserving pixels outside the mask. In **Result**, drag the white divider to compare the original on the left with the edit on the right.
+**Snapback** below Prompt Enhance is on by default. After generation, it restores areas that changed very little and blends transitions. Leave it on for local edits. Turn it off to preserve subtle color or lighting changes across the whole image.
+
+For masked edits, the model receives a crop with extra context. The generation resolution slider sets the working size of that crop. The node composites the edit back into the full-resolution original and feathers the edge inward. Pixels outside the mask stay unchanged with either Snapback setting. In **Result**, drag the white divider to compare the original on the left with the edit on the right.
 
 ## Resolution, queue and output
 
+- A run accepts up to five reference images. **Generate** offers five slots. In **Edit**, the source occupies one and leaves four. In **Designer**, character cards share five slots. The **+** buttons disappear when the strip is full.
+- Drag the left edge of the controls panel to adjust its width. In a narrow window the panel sits below the canvas. Drag its top edge to adjust its height. The studio remembers both sizes across modes. You can also focus the divider with Tab and move it with the arrow keys.
 - The header has separate sliders for generation resolution and reference quality. Four generation levels range from 1024 × 1024 to 2048 × 2048 for square images. Reference levels are 0.5 / 1 / 2 / 4 / 16 MP per image. Multiple references share a total budget.
 - Each tab supports one outstanding job. Queue a design while an edit is running. Stop or cancel acts on the selected tab’s job. **Clear** resets the selected tab after confirmation.
-- Completed PNGs are saved to `ComfyUI/output/images/ideogram` with the local date, time and a unique suffix. Connect the `image` output to a separate saver if needed. The other outputs are `json_prompt`, `width` and `height`.
+- Completed PNGs are saved to `ComfyUI/output/images/ideogram` with the `ideogram_` prefix, local date, time and a unique suffix. With metadata enabled, each PNG carries the final text (`positive_prompt`), actual seed (`seed`) and generation settings (`generation_parameters`). ComfyUI restores the graph from `workflow`. The execution graph is stored in `comfy_prompt`. Use **Copy prompt** on the result in Designer. Connect the `image` output to a separate saver if needed. The other outputs are `json_prompt`, `width` and `height`.
 - Save the workflow to keep layers, prompts, settings and mask strokes. When moving a workflow to another machine, copy the linked images too. The studio follows the ComfyUI theme. Open the gear menu to choose the language and accent color.
 
 ## Troubleshooting
@@ -77,4 +128,4 @@ The model processes a crop around the mask with extra context. The generation re
 
 **Generation runs out of GPU memory.** Lower the generation resolution and reference quality. For a local edit, paint a mask around the object.
 
-Version **1.0.0** · For a bug report, include the ComfyUI and node versions, the active mode and steps to reproduce in [GitHub Issues](https://github.com/AlexYez/comfyui-ts-ideogram-designer/issues).
+Version **1.1.0** · For a bug report, include the ComfyUI and node versions, the active mode and steps to reproduce in [GitHub Issues](https://github.com/AlexYez/comfyui-ts-ideogram-designer/issues).
