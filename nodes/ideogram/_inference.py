@@ -39,7 +39,7 @@ from comfy_extras.nodes_ideogram4 import (
 )
 from comfy_extras.nodes_mask import ImageCompositeMasked
 from ._quality import sampling_profile
-from ._layout_prompt import LAYOUT_SYSTEM, refine_layout
+from ._layout_prompt import protect_caption, LAYOUT_SYSTEM, refine_layout
 
 from ._ideogram_helpers import character_groups, frac_to_bbox
 
@@ -77,10 +77,10 @@ MAX_REFERENCE_IMAGES = 5
 
 def reference_sizes(sizes, level):
     """Allocate 32px tiles, reserving a valid minimum for every input."""
-    if level not in REFERENCE_LEVELS:
-        level = 1
+    levels = level if isinstance(level, list) else [level] * len(sizes)
     plans = []
-    for w, h in sizes:
+    for (w, h), limit in zip(sizes, levels, strict=True):
+        level = limit if limit in REFERENCE_LEVELS or limit == 3 else 1
         ratio = w / h
         if not 1 / 6 <= ratio <= 6:
             raise ValueError("Crop the reference to an aspect ratio between 1:6 and 6:1.")
@@ -116,6 +116,23 @@ def brush_mask(strokes, w, h):
         for x, y in points:
             pen.ellipse((x - radius, y - radius, x + radius, y + radius), fill=value)
     return torch.from_numpy(np.asarray(mask).copy()).bool()[None, :, :, None]
+
+
+def context_crop(area, width, height):
+    """Preserve more context on small selections, shifting at frame edges."""
+    x0, y0, x1, y1 = area
+    span = max(x1 - x0, y1 - y0)
+    fraction = span / max(width, height)
+    pad = max(24, round(span * min(.6, max(.2, .28 + (.3 - fraction) * .65))))
+
+    def bounds(lo, hi, limit):
+        size = min(limit, hi - lo + 2 * pad)
+        start = min(max(0, lo - pad), limit - size)
+        return start, start + size
+
+    left, right = bounds(x0, x1, width)
+    top, bottom = bounds(y0, y1, height)
+    return left, top, right, bottom
 
 
 def edit_feather(selection, pixels_per_model_pixel):
@@ -209,24 +226,6 @@ def recognize(clip, image, level=1):
     )
 
 
-def layout_reference(blocks, width, height):
-    layers = [b for b in blocks if b.get("asset") and b.get("rect")]
-    if not layers:
-        return None
-    canvas = Image.new("RGB", (width, height), "#808080")
-    for block in layers:
-        ref = load_asset(block["asset"])
-        layer = Image.fromarray(ref[0].mul(255).round().byte().numpy()).convert("RGBA")
-        rect = block["rect"]
-        w = max(1, min(width, round(rect["w"] * width)))
-        h = max(1, min(height, round(rect["h"] * height)))
-        layer = ImageOps.contain(layer, (w, h))
-        x = round(rect["x"] * width) + (w - layer.width) // 2
-        y = round(rect["y"] * height) + (h - layer.height) // 2
-        canvas.paste(layer, (x, y), layer)
-    return torch.from_numpy(np.array(canvas)).float().unsqueeze(0) / 255
-
-
 _MAGIC_PROMPT_CACHE_SIZE = 32
 _magic_prompt_cache = OrderedDict()
 _magic_prompt_cache_lock = Lock()
@@ -236,7 +235,7 @@ _reference_cache_limit = 96 * 1024 * 1024
 _reference_lock = Lock()
 
 
-def prepare_references(inputs, photos, level):
+def prepare_references(inputs, photos, level, *, working_mp=1, artwork=False):
     """Cache only resized CPU images. Recompute the size budget for every set."""
     sizes = [(im.shape[2], im.shape[1]) for im in inputs]
     sources = []
@@ -249,6 +248,15 @@ def prepare_references(inputs, photos, level):
                 w, h = h, w
         sizes.append((w, h))
         sources.append((path, stat.st_mtime_ns, stat.st_size, stat.st_ino))
+    if level == "auto":
+        # A cropped edit source needs the full sampling resolution. Retain
+        # print detail on mockups and share the portrait budget across views.
+        views = [p.get("characterId") for p in photos]
+        budgets = [min(4, max(1, round(working_mp)))] * len(inputs)
+        for person in views:
+            portrait_mp = .5 if views.count(person) >= 3 else 1
+            budgets.append(4 if artwork else portrait_mp if person else 2)
+        level = budgets
     plan = reference_sizes(sizes, level)
     result = [resize(im[..., :3], *size) for im, size in zip(inputs, plan)]
     for photo, source, size in zip(photos, sources, plan[len(inputs):]):
@@ -277,7 +285,9 @@ def enhance_prompt(clip, prompt, seed, width, height, refs, *, mode):
     # The lock controls seed selection only. An unlocked run can be locked
     # afterwards and reused with a different diffusion profile.
     fingerprints = tuple(reference_fingerprint(image) for image in refs)
-    key = (id(clip), mode, prompt, seed, width, height, fingerprints)
+    divisor = math.gcd(width, height)
+    ratio = None if refs else (width // divisor, height // divisor)
+    key = (id(clip), mode, prompt, seed, ratio, fingerprints)
     with _magic_prompt_cache_lock:
         cached = _magic_prompt_cache.get(key)
         if cached is not None and cached[0]() is clip:
@@ -506,7 +516,11 @@ def reference_layout_instruction(layout, settings, blocks, photo_count, has_guid
             line += " " + layout_position(box) + "."
             element = by_block.get(group["layoutBlock"])
             if element:
-                line += " " + element["desc"].rstrip(". ") + ". Follow the requested clothing, pose and lighting. Keep the original hair color unless explicitly changed. Colored lighting affects highlights only."
+                direction = element["desc"].rstrip(". ")
+                line += (" Recreate this scene exactly: " + direction + ". "
+                         "Prioritize the specified action, pose and prop placement. "
+                         "Use the described clothing and accessories instead of the original outfit. "
+                         "Match all exposed skin, including the hands, to this character's face unless specified otherwise.")
                 bound_elements.add(id(element))
         elif len(groups) > 1:
             x = round((index - 0.5) * 1000 / len(groups))
@@ -514,13 +528,35 @@ def reference_layout_instruction(layout, settings, blocks, photo_count, has_guid
         else:
             line += " in the scene."
         changes.append({"type": "character_reference:character_modify", "desc": line})
+    for block in blocks:
+        if not block.get("asset") or not has_guide:
+            continue
+        element = by_block.get(block.get("id"))
+        if element is None:
+            continue
+        bound_elements.add(id(element))
+        position = layout_position(element["bbox"])
+        content = "isolated foreground subject" if block.get("removeBackground") else "placed image"
+        if str(block.get("desc") or "").strip() not in ("", block["asset"].get("filename")):
+            changes.append({"type": "object_modify",
+                            "desc": f"Modify the {content} from image 1 {position}. " + element["desc"]})
+        else:
+            preserved.append({"type": "object_preservation",
+                              "desc": f"Keep the {content} from image 1 {position}, preserving its shape, colors and details."})
     for element in elements:
         box = element.get("bbox", [])
         if id(element) in bound_elements:
             continue
         position = " " + layout_position(box) if box else ""
         if element["type"] == "text":
-            changes.append({"type": "text_add", "desc": f'Add "{element["text"]}"{position}, {element["desc"]}.'})
+            description = element["desc"]
+            # In instruction mode, headline size inferred only from height
+            # competes with the horizontal bounds of inset text.
+            if len(box) == 4 and min(box[1], 1000 - box[3]) >= 100:
+                description = description.replace(
+                    "large prominent headline", "medium-sized compact title with generous negative space on both sides", 1
+                )
+            changes.append({"type": "text_add", "desc": f'Add "{element["text"]}"{position}, {description}.'})
         else:
             changes.append({"type": "object_add", "desc": f'Render this layer once{position}: {element["desc"]}'})
     style = layout.get("style_description", {})
@@ -634,6 +670,9 @@ def render(
     seed = int(settings.get("seed", 42))
     refs = []
     mask = crop = None
+    typeset = []
+    has_proof = anchored = False
+    reserve = ""
     key = {"designer": "characterReferences", "edit": "references", "prompt": "promptReferences"}[mode]
     photos, prompt = ordered_portraits(settings.get(key) or [], prompt, int(mode == "edit"), mode == "designer")
     artwork = next((b for b in blocks if b.get("role") == "mockup_art" and b.get("rect")), None) if mode == "designer" else None
@@ -641,6 +680,11 @@ def render(
         # A mockup has one print surface. Keep other choices in the workflow only.
         selected = next((photo for photo in photos if photo.get("layoutBlock") == artwork["id"]), photos[0])
         photos = [selected]
+    placed = mode == "designer" and any(b.get("type") == "obj" and b.get("asset") for b in blocks)
+    if placed and len(photos) >= MAX_REFERENCE_IMAGES:
+        if str(settings.get("locale", "")).startswith("ru"):
+            raise ValueError("Слои изображений занимают одно место. Оставьте до четырёх фотографий персонажей.")
+        raise ValueError("Placed images share one guide slot. Keep up to four character photos.")
     count = len(photos) + int(mode == "edit")
     if count > MAX_REFERENCE_IMAGES:
         raise ValueError(f"Ideogram supports up to 5 reference images ({count} supplied, including the Edit source or layout guide).")
@@ -653,25 +697,36 @@ def render(
         if settings.get("strokes"):
             mask = brush_mask(settings["strokes"], w, h)
             area = Image.fromarray(mask[0, :, :, 0].numpy()).getbbox()
-            if area:
-                left, top, right, bottom = area
-                margin = max(24, round(max(right-left, bottom-top) * .28))
-                crop = (max(0, left-margin), max(0, top-margin), min(w, right+margin), min(h, bottom+margin))
-                left, top, right, bottom = crop
-                edit_source = source[:, top:bottom, left:right]
-            else:
-                mask = None
+            if not area:
+                if str(settings.get("locale", "")).startswith("ru"):
+                    raise ValueError("Маска полностью стёрта. Выделите область или очистите маску для правки всего кадра.")
+                raise ValueError("Empty mask. Paint an area or clear the mask to edit the entire image.")
+            crop = context_crop(area, w, h)
+            left, top, right, bottom = crop
+            edit_source = source[:, top:bottom, left:right]
         ch, cw = edit_source.shape[1:3]
         width, height = dims_from_aspect_mp(f"{cw}x{ch}", settings.get("workingMP", 1.048576))
         refs = [edit_source]
     if mode == "designer":
-        # A layout guide is optional; the individual portraits have priority.
-        guide = layout_reference(blocks, width, height) if count < MAX_REFERENCE_IMAGES else None
+        # Placed images and bound portraits share a single, ordered canvas.
+        guide = None
+        if settings.get("exactType") and not artwork and not conditioning_text:
+            from ._studio_artwork import compose_plan
+            typeset = compose_plan(blocks, width, height)
+        samples = settings.get("proofObjects") or {}
+        use_proof = settings.get("visualGuide") and not artwork
+        if (placed or (use_proof and (photos or samples))) and count < MAX_REFERENCE_IMAGES:
+            from ._studio_artwork import composition_guide
+            guide = composition_guide(blocks, photos if not artwork else [], width, height,
+                                      settings.get("proofBackground") if use_proof else None,
+                                      not typeset and use_proof, samples if use_proof else {})
+            has_proof = guide is not None
         if guide is not None:
             refs = [guide]
         if photos and not prompt:
             prompt = '{"high_level_description":"Portrait of the referenced person."}'
-    refs = prepare_references(refs, photos, settings.get("referenceMP", 1))
+    refs = prepare_references(refs, photos, settings.get("referenceMP", "auto"),
+                              working_mp=width * height / 1024**2, artwork=bool(artwork))
     enhance = settings.get("enhance")
     if enhance and mode != "designer" and magic_clip is None:
         raise ValueError("Connect magic_clip to use Magic Prompt.")
@@ -685,15 +740,56 @@ def render(
             prompt = json.dumps(layout, ensure_ascii=False, separators=(",", ":"))
         else:
             labels = portrait_labels(clip, groups, refs, int(guide is not None)) if groups else {}
+        if typeset:
+            from ._studio_artwork import reserve_space
+            reserve = reserve_space(layout,typeset,width,height)
+            if reserve and not refs:
+                layout["high_level_description"] = (layout.get("high_level_description","") + " " + reserve).strip()
+                prompt = json.dumps(layout, ensure_ascii=False, separators=(",", ":"))
     if mode == "designer" and refs:
         instruction = reference_layout_instruction(layout, settings, blocks, len(photos), guide is not None, labels)
+        if has_proof and not placed:
+            instruction["content_change_instructions"][0]["desc"] = (
+                "Use image 1 for positions and proportions only. Replace the flat background with the described scene. "
+                + ("Use the remaining references for facial identity. Follow the requested clothing, poses and lighting."
+                   if photos else "Preserve the visible product shape and proportions. Render each subject only once.")
+            )
+        if placed:
+            instruction["content_change_instructions"][0]["desc"] = (
+                "Use image 1 as the spatial guide. Keep each placed image once, at its existing location and scale. "
+                "Replace the layout background with the described scene. "
+                + ("Blend the cutouts and characters into the same setting with consistent lighting. "
+                   "Continue the background smoothly behind the subjects without seams or rectangular borders. "
+                   if any(b.get("asset") and b.get("removeBackground") for b in blocks) else "")
+                + ("Use the other photos for facial identity only." if photos and not artwork else "")
+            )
+        anchored = has_proof and not artwork and any(group.get("layoutBlock") for group in groups)
+        if anchored:
+            # The guide already defines the crop. Reserving a full-width
+            # text band can push faces down even when the title is central.
+            instruction["high_level_instruction"] = (
+                "Restage the characters according to their individual descriptions. "
+                "Match the camera framing, scale and composition of image 1. "
+                "Keep every head exactly the same size and at the same location as in image 1. "
+                "Do not zoom out, recenter the subjects or reveal more of their bodies. "
+                + instruction["high_level_instruction"].replace("Create a new composition with", "Keep")
+            )
+            instruction["content_that_stay_the_same"].append({
+                "type":"object_preservation",
+                "desc":"Keep all face proportions, eye positions and distances from the frame edges as shown in image 1."
+            })
+        if reserve:
+            instruction["high_level_instruction"] += (
+                " No text, lettering, labels or watermarks." if anchored else " " + reserve
+            )
         prompt = json.dumps({"instruction_caption": instruction}, ensure_ascii=False, separators=(",", ":"))
         conditioning_text = prompt
     elif mode in ("prompt", "edit"):
         groups = character_groups({"characterReferences": photos, "separateCharacters": True}, [])
         groups = [group for group in groups if photos[group["slots"][0] - 1].get("characterId")]
         offset = int(mode == "edit")
-        labels = portrait_labels(clip, groups, refs, offset)
+        labels = (enhance_layout_layers(clip, {}, seed, False, groups, refs, offset)
+                  if len(groups) > 1 else {})
         prompt = resolve_photo_groups(prompt, photos, 1 + offset, labels)
     if enhance and mode != "designer":
         enhanced = enhance_prompt(
@@ -707,7 +803,9 @@ def render(
                 instruction["high_level_instruction"] = f"{prompt}\n{summary}".strip()
             enhanced = json.dumps({"instruction_caption": instruction}, ensure_ascii=False, separators=(",", ":"))
         else:
-            enhanced = preserve_shade(prompt, enhanced)
+            caption = json.loads(preserve_shade(prompt, enhanced))
+            protect_caption(prompt, caption)
+            enhanced = json.dumps(caption, ensure_ascii=False, separators=(",", ":"))
         prompt = apply_style(enhanced, style_prompt(settings), mode)
     cond = clip.encode_from_tokens_scheduled(clip.tokenize(conditioning_text or prompt))
     if refs:
@@ -771,6 +869,22 @@ def render(
         "mode": mode,
         "magic_prompt": bool(settings.get("enhance")),
     }
+    if has_proof:
+        parameters["visual_guide"] = True
+        # Type rendered by the model would warp along with the portrait.
+        if anchored and (reserve or not any(b.get("type") == "text" for b in blocks)):
+            from ._portrait_framing import align_portraits
+            image, adjustments = align_portraits(image, guide, blocks, groups)
+            if adjustments:
+                parameters["portrait_framing"] = adjustments
+    if reserve:
+        from ._studio_artwork import compose, clean_text
+        image = compose(image, typeset)
+        parameters["typeset"] = [{"text":clean_text(b),"box":list(box),"font":b["font_preset_id"]} for b,box,_ in typeset]
+    if refs:
+        parameters["reference_sizes"] = [[r.shape[2], r.shape[1]] for r in refs]
+    if crop:
+        parameters["edit_crop"] = list(crop)
     if mode == "edit":
         parameters["snapback"] = snapback
     if settings.get("imageStyle"):

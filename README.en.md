@@ -89,10 +89,13 @@ Choose a format or **Custom** in Layout settings. Designer adjusts layer positio
 ![Template library with search, filters and section cover cards](docs/images/en/library.webp)
 
 - Select a card to load its composition, text and style. In **Layout**, add, move or remove text and object layers. Changing the aspect ratio keeps the composition on the canvas.
-- Select an **Object** layer and open **Object library** in the inspector. Browse 96 cards across 12 categories or select **For this template** to narrow the results. Search in English or Russian. Choosing a card replaces the layer description and preserves its position and size. Edit the description to fit your scene. For a specific person, assign their reference photos to the layer.
+- Select an **Object** layer and open **Object library** in the inspector. Browse 97 cards across 12 categories or select **For this template** to narrow the results. Search in English or Russian. Choosing a card replaces the layer description and preserves its position and size. Edit the description to fit your scene. For a specific person, assign their reference photos to the layer.
 - Select a text layer and click **Lettering** beneath its text to browse 122 Cyrillic specimens in ten categories. **With backplates** contains eight lettering and color combinations for titles over photos and video thumbnails. Selecting a card applies both the ink and the plate color. You can edit either in the inspector. Choosing a card applies its letterform description to that layer and shows the specimen below the lettering button. Refine the prompt under **Typography and effects**. Below the lettering control, choose one of 12 text colors, open the color picker, or enter a hex value.
 - Add one character card per person below the prompt. Select several photos of that person when creating the card or add more with its **+** button. You can drop photos from Artius Browser and crop each independently. The limit is five photos across all cards, for example three for one person and two for another.
 - Click a card name or drag any of its photos into the prompt to insert one tag, such as **@Character 2**, for all photos of that person. Drag the tag within the prompt to move it.
+- **Image.** Drop a file from your computer or Artius Browser directly onto the canvas. Optionally enable **Remove background** in that layer’s inspector. The source file stays intact. The description can be left blank. Ideogram uses the layer as visual guidance and may redraw details.
+- **Character.** Add a portrait below Prompt and drag the character card onto the canvas. Dragging it again moves the same object. The portrait supplies identity while the object description sets clothing, pose and action.
+- All placed images share one of the model’s five slots, leaving four for character photos. Without image layers, all five slots are available.
 - To place someone in a specific area, select an **Object** layer and use the thumbnail picker to assign a character. Their first photo appears inside the object. Unassigned characters are arranged from left to right. Describe outfit and pose in the object, and the scene, background and lighting in the shared prompt. With five portraits, all slots are used and the sampler omits the optional image guide built from canvas layers.
 - To work from an image, load an underlay and click **Recognize Layout**. Recognition replaces the current layout with editable layers and sets the canvas to the source aspect ratio. Toggle the underlay off to inspect the layers on their own.
 - Click **Run** to render. Switch back to **Layout** to keep editing. Selecting another template replaces the current composition.
@@ -100,6 +103,18 @@ Choose a format or **Custom** in Layout settings. Designer adjusts layer positio
 ![Lettering library with generated Cyrillic type specimens](docs/images/en/lettering.webp)
 
 [Compare four lettering styles on the same generated cover](docs/images/ru/lettering-covers.jpg). The cards illustrate the letterforms. Check the rendered headline for spelling before publishing.
+
+### From layout to image
+
+**Exact typography** is enabled in Designer settings by default. When all lettering sits above the other layers and uses supported plain type styles, the studio reserves space and composites the same rendered glyphs you see on the canvas after generation. Ideogram handles integrated lettering, effects, mockups, custom font descriptions and interleaved layers. The canvas approximates these styles. Turn this setting off to let the model draw all lettering.
+
+The background is a colour field estimated from the template. Editing the background removes it. Where possible, object samples come from template regions clear of text blocks. Assigned photos and explicitly selected samples can become a composition guide. Inferred examples are generally preview only. A microphone sample can also guide generation when its finish and mount match the description. If all five slots are in use, the original references take priority. Subject positions, lighting and shapes may vary.
+
+For automatic background removal, install **onnxruntime** in the ComfyUI Python environment (an existing installation with CPUExecutionProvider also works). Place [u2netp.onnx from rembg](https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx) in `ComfyUI/models/background_removal/` and restart ComfyUI. Without the model or runtime the original background remains visible. Source files are never modified.
+
+For covers with assigned portraits and either no text or exact typography, you can optionally align faces to the layout. Place [YuNet from OpenCV Zoo](https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx) in `ComfyUI/models/face_detection/`. This requires OpenCV with `FaceDetectorYN`. After sampling and before typesetting, the node adjusts portrait position and scale locally using eye landmarks. Nearby details can shift slightly. Alignment is skipped without a composition guide, when matches are ambiguous or when a correction would be excessive. Move the detector out of this directory to disable alignment.
+
+The 11 bundled Cyrillic font families come from Google Fonts. Each family includes its own [SIL OFL license](nodes/ideogram/fonts).
 
 ## Edit with a mask
 
@@ -115,7 +130,10 @@ For masked edits, the model receives a crop with extra context. The generation r
 
 - A run accepts up to five reference images. **Generate** offers five slots. In **Edit**, the source occupies one and leaves four. In **Designer**, character cards share five slots. The **+** buttons disappear when the strip is full.
 - Drag the left edge of the controls panel to adjust its width. In a narrow window the panel sits below the canvas. Drag its top edge to adjust its height. The studio remembers both sizes across modes. You can also focus the divider with Tab and move it with the arrow keys.
-- The header has separate sliders for generation resolution and reference quality. Four generation levels range from 1024 × 1024 to 2048 × 2048 for square images. Reference levels are 0.5 / 1 / 2 / 4 / 16 MP per image. Multiple references share a total budget.
+- The header slider sets generation resolution. Four levels range from 1024 × 1024 to 2048 × 2048 for square images. Open settings ⚙ to set the reference resolution for the current tab. **Automatic** considers image purpose and the number of views per person. Manual limits are 0.5 / 1 / 2 / 4 / 16 MP per image within the shared budget.
+- A dot beside Result or Generate means settings have changed since that run. Restore the earlier settings or run again.
+- In Designer, choose text alignment below the color picker. Text bounds guide the model. Expand **JSON prompt** in layout settings to load the caption.
+- If you erase every stroke, use **Clear mask** to apply an edit to the entire image.
 - Each tab supports one outstanding job. Queue a design while an edit is running. Stop or cancel acts on the selected tab’s job. **Clear** resets the selected tab after confirmation.
 - Completed PNGs are saved to `ComfyUI/output/images/ideogram` with the `ideogram_` prefix, local date, time and a unique suffix. With metadata enabled, each PNG carries the final text (`positive_prompt`), actual seed (`seed`) and generation settings (`generation_parameters`). ComfyUI restores the graph from `workflow`. The execution graph is stored in `comfy_prompt`. Use **Copy prompt** on the result in Designer. Connect the `image` output to a separate saver if needed. The other outputs are `json_prompt`, `width` and `height`.
 - Save the workflow to keep layers, prompts, settings and mask strokes. When moving a workflow to another machine, copy the linked images too. The studio follows the ComfyUI theme. Open the gear menu to choose the language and accent color.

@@ -499,6 +499,7 @@ export function composeTextDesc(block, fontsById) {
 
     if (hasCyrillic(block.text || "")) slots.push("Cyrillic script, Russian text");
 
+    if (["left","center","right"].includes(block.align)) slots.push(block.align + "-aligned lettering");
     const override = (block.desc_override || "").trim();
     if (override) slots.push(override);
 
@@ -552,6 +553,7 @@ export function sanitizeBlocks(blocks) {
         seen.add(block.id);
         if (block.type !== "text" && block.type !== "obj") block.type = "obj";
         if (!block.rect || typeof block.rect !== "object") block.rect = { x: 0.1, y: 0.1, w: 0.4, h: 0.2 };
+        if (block.asset && block.desc === block.asset.filename) block.desc = "";
         out.push(block);
     }
     return out;
@@ -3383,6 +3385,7 @@ const I18N = {
         opt_none: "(none)", opt_custom: "Custom…",
         layers_title: "Layers", layers_empty: "No layers yet — add text or an object below.",
         layer_untitled: "(untitled)", layout_settings: "Layout settings",
+        align_left:"Left", align_center:"Center", align_right:"Right",
         json_prompt: "JSON prompt", copy: "Copy", copied: "Copied!",
         tip_copy_json: "Copy the ready JSON prompt to the clipboard.",
         json_edit: "Edit", json_done: "Done",
@@ -3500,6 +3503,7 @@ const I18N = {
         opt_none: "(не задано)", opt_custom: "Своё…",
         layers_title: "Слои", layers_empty: "Пока нет слоёв — добавьте текст или объект ниже.",
         layer_untitled: "(без названия)", layout_settings: "Параметры макета",
+        align_left:"Слева", align_center:"По центру", align_right:"Справа",
         json_prompt: "JSON-промпт", copy: "Копировать", copied: "Скопировано!",
         tip_copy_json: "Скопировать готовый JSON-промпт в буфер обмена.",
         json_edit: "Изменить", json_done: "Готово",

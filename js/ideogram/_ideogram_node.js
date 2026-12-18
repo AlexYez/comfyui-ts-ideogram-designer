@@ -161,6 +161,7 @@ export function setupIdeogramNode(node) {
             const key = message.mode?.[0] || currentMode();
             if (key === "designer" && message.template_revision &&
                 message.template_revision[0] !== (design.templateRevision || "")) return;
+            node.properties.studioSignatures = {...node.properties.studioSignatures, [key]:message.result_signature?.[0]};
             node.properties.studioResults = {...node.properties.studioResults, [key]:message.images[0]};
             node.properties.studioCaptions = {...node.properties.studioCaptions, [key]:message.caption?.[0]};
         }

@@ -78,28 +78,7 @@ export function renderEditCanvas(stage, {
             return;
         }
         ink.clearRect(0, 0, mask.width, mask.height);
-        for (const stroke of [...(prefs().strokes || []), ...(active ? [active] : [])]) {
-            ink.globalCompositeOperation = stroke.tool === "erase" ? "destination-out" : "source-over";
-            ink.strokeStyle = accent();
-            ink.fillStyle = ink.strokeStyle;
-            ink.lineWidth = stroke.size;
-            ink.lineCap = "round";
-            ink.lineJoin = "round";
-            ink.beginPath();
-            for (const [i, [x, y]] of stroke.points.entries()) {
-                if (i)
-                    ink.lineTo(x * surface.width, y * surface.height);
-                else
-                    ink.moveTo(x * surface.width, y * surface.height);
-            }
-            if (stroke.points.length === 1) {
-                const [x, y] = stroke.points[0];
-                ink.arc(x * surface.width, y * surface.height, stroke.size / 2, 0, Math.PI * 2);
-                ink.fill();
-            }
-            else
-                ink.stroke();
-        }
+        for (const stroke of prefs().strokes || []) drawStroke(stroke);
         ctx.globalAlpha = .55;
         ctx.drawImage(mask, 0, 0);
         ctx.globalAlpha = 1;
@@ -183,22 +162,71 @@ export function renderEditCanvas(stage, {
         const y = (event.clientY - rect.top) / rect.height;
         return [Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y))];
     };
+    // The mask is the backing store. Rebuild only on load or cancellation.
+    function drawStroke(stroke) {
+        const points = stroke.points;
+        if (!points.length) return;
+        ink.globalCompositeOperation = stroke.tool === "erase" ? "destination-out" : "source-over";
+        ink.strokeStyle = ink.fillStyle = accent();
+        ink.lineWidth = stroke.size;
+        ink.lineJoin = ink.lineCap = "round";
+        ink.beginPath();
+        if (points.length === 1) {
+            const [x,y] = points[0];
+            ink.arc(x * mask.width, y * mask.height, stroke.size / 2, 0, Math.PI * 2);
+            ink.fill();
+        } else {
+            for (const [x,y] of points) ink.lineTo(x * mask.width, y * mask.height);
+            ink.stroke();
+        }
+    }
+    let dirty, frame;
+    function flushInk() {
+        frame = null;
+        const rect = dirty;
+        dirty = null;
+        if (!rect || surface._studioPicture !== picture || !surface.isConnected) return;
+        const [x,y,right,bottom] = rect;
+        const box = [x,y,right-x,bottom-y];
+        if (box[2] <= 0 || box[3] <= 0) return;
+        ctx.clearRect(...box);
+        ctx.drawImage(picture, ...box, ...box);
+        ctx.globalAlpha = .55;
+        ctx.drawImage(mask, ...box, ...box);
+        ctx.globalAlpha = 1;
+    }
+    function appendInk() {
+        const points = active.points.slice(-2);
+        drawStroke({...active, points});
+        const r = Math.ceil(active.size / 2) + 2;
+        dirty ??= [mask.width,mask.height,0,0];
+        for (const [x,y] of points) {
+            const cx = Math.round(x * mask.width), cy = Math.round(y * mask.height);
+            dirty[0] = Math.max(0, Math.min(dirty[0],cx-r));
+            dirty[1] = Math.max(0, Math.min(dirty[1],cy-r));
+            dirty[2] = Math.min(mask.width, Math.max(dirty[2],cx+r));
+            dirty[3] = Math.min(mask.height, Math.max(dirty[3],cy+r));
+        }
+        frame ??= requestAnimationFrame(flushInk);
+    }
     function extendStroke(event) {
         const next = point(event), previous = active.points.at(-1);
-        if (next[0] !== previous[0] || next[1] !== previous[1]) active.points.push(next);
+        if (next[0] !== previous[0] || next[1] !== previous[1]) {
+            active.points.push(next);
+            appendInk();
+        }
     }
     surface.onpointerdown = event => {
         if (event.button !== 0 || !event.isPrimary || !picture.naturalWidth) return;
         surface.setPointerCapture(event.pointerId);
         positionCursor(event);
         active = {tool:prefs().maskTool || "paint", size:Number(slider.value), points:[point(event)]};
-        paint();
+        appendInk();
     };
     surface.onpointermove = event => {
         positionCursor(event);
         if (!active || !event.isPrimary) return;
         extendStroke(event);
-        paint();
     };
     surface.onpointerenter = positionCursor;
     surface.onpointerleave = () => { cursor.hidden = true; };
@@ -207,7 +235,6 @@ export function renderEditCanvas(stage, {
         extendStroke(event);
         onStroke(active);
         active = null;
-        paint();
     };
     surface.onpointercancel = () => {
         active = null;

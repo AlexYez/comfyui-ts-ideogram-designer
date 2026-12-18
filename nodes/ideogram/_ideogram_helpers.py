@@ -309,6 +309,8 @@ def compose_text_desc(block: dict, fonts_by_id: dict[str, dict] | None = None) -
     if has_cyrillic(str(block.get("text") or "")):
         slots.append("Cyrillic script, Russian text")
 
+    if block.get("align") in ("left", "center", "right"):
+        slots.append(block["align"] + "-aligned lettering")
     override = str(block.get("desc_override") or "").strip()
     if override:
         slots.append(override)
@@ -366,6 +368,9 @@ def _build_element(block: dict, fonts_by_id: dict[str, dict]) -> dict | None:
         desc = _VISUAL_ONLY_DESC
     else:
         desc = str(block.get("desc") or "").strip()
+    if block.get("asset") and (not desc or desc == block["asset"].get("filename")):
+        # Legacy drops stored the upload filename as the drawing instruction.
+        desc = PLACED_IMAGE_DESC
     if not desc:
         return None
     element = {"type": "obj"}
@@ -466,10 +471,13 @@ def auto_high_level_description(elements: list[dict], style: dict | None) -> str
     return ""
 
 
+PLACED_IMAGE_DESC = "The placed image from the layout guide."
+
+
 def character_groups(settings, blocks):
     """Group references by person and keep their original, one-based image slots."""
     groups = {}
-    object_ids = {block.get("id") for block in blocks if block.get("type") == "obj"}
+    object_ids = {block.get("id") for block in blocks if block.get("type") == "obj" and not block.get("asset")}
     separate = settings.get("separateCharacters")
     for slot, photo in enumerate(settings.get("characterReferences") or [], 1):
         key = photo.get("characterId") or (slot if separate else 0)
@@ -762,6 +770,19 @@ def register_routes() -> None:
         node_id = request.query.get("node_id", "")
         filename = get_graph_reference(node_id)
         return web.json_response({"filename": filename} if filename else {})
+
+    @routes.post("/ts_ideogram_studio/layer")
+    async def _layer(request):
+        import asyncio
+        from ._studio_artwork import preview
+        try:
+            payload = await request.json()
+            if not isinstance(payload, dict):
+                raise ValueError()
+            data = await asyncio.to_thread(preview, payload)
+        except (ValueError, KeyError, TypeError, OSError, StopIteration, ImportError, OverflowError):
+            return web.Response(status=400)
+        return web.Response(body=data, content_type="image/png", headers={"Cache-Control":"no-store"})
 
     @routes.post("/ts_ideogram_studio/preview")
     async def _preview(request):

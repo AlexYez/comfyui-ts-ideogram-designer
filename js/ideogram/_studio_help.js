@@ -18,7 +18,8 @@ const hints = {
         "After generation, Snapback compares the edit with the original, restores areas that changed very little and blends transitions. Useful for local edits. Turn it off to preserve subtle changes to lighting, color or style across the whole image. Pixels outside your mask stay unchanged either way."
     ],
     workingSize: ["Установите разрешение генерации в мегапикселях. При редактировании по маске оно применяется к выделенному фрагменту.", "Set the generation resolution in megapixels. For masked edits it applies to the selected crop."],
-    refs: ["Задайте предел разрешения для каждой фотографии, передаваемой модели.", "Set the maximum resolution of each reference sent to the model."],
+    exactType: ["Обычные надписи верхнего слоя наносятся поверх готового кадра тем же шрифтом, что на холсте. Сложные эффекты и встроенные надписи рисует Ideogram. Выключите, чтобы все надписи рисовала модель.", "Simple foreground text is composited using the same font as on the canvas. Ideogram renders integrated lettering and artistic effects. Turn this off to let the model draw all text."],
+    refs: ["Авто учитывает число ракурсов персонажа и сохраняет больше деталей на мокапах. Вручную можно ограничить разрешение каждой фотографии на этой вкладке.", "Automatic accounts for alternate views of a person and retains more detail in mockups. Choose a manual limit per reference for this tab."],
     prompt: ["Создать изображение по описанию и референсам.", "Create an image from a prompt and optional references."],
     designer: ["Собрать композицию из слоёв и задать начертание текста.", "Compose a layout with layers and style its lettering."],
     edit: ["Изменить исходную фотографию по промпту и маске.", "Edit a source photo using a prompt and an optional mask."],
@@ -55,6 +56,9 @@ const hints = {
     templates: ["Открыть каталог и выбрать готовую композицию.", "Browse the catalog and choose a layout."],
     layers: ["Выбрать слой и изменить его содержимое или оформление.", "Select a layer to change its content or appearance."],
     ink: ["Задать цвет букв выбранного текстового слоя.", "Set the lettering color of the selected text layer."],
+    removeBackground: ["Убрать фон этого слоя на холсте и в образце для генерации. Исходный файл не изменится.", "Remove the background from this layer on the canvas and in the generation guide. The original file stays intact."],
+    imageDirection: ["Опишите нужные изменения. Оставьте поле пустым, чтобы сохранить вид изображения.", "Describe changes or leave blank to preserve the appearance of the image."],
+    characterDrop: ["Здесь фото задаёт внешность персонажа. Для обычного слоя перетащите изображение прямо на холст.", "Photos here define character identity. Drop a file directly on the canvas for a regular image layer."],
     objectReference: ["Выберите персонажа для этого объекта. Все фотографии в карточке относятся к одному человеку.", "Choose a character for this object. All photos on a card show the same person."],
     copyPrompt: ["Скопировать в буфер обмена промпт последней генерации.", "Copy the prompt for the last generated image to the clipboard."],
     fromGraph: ["Взять изображение со входа ноды в текущем workflow.", "Read the image connected to this node in the workflow."],
@@ -105,6 +109,7 @@ export function attachStudioHelp(root, language, enabled) {
     observer.observe(root, {subtree:true, childList:true, attributes:true, attributeFilter:["title"]});
     function description(el) {
         const lang = studioLocale(language()), words = labels[lang];
+        if (el.matches(".studio-stale")) return words.oldResult;
         const field = el.closest("[data-help],[data-tip]");
         const key = field?.dataset.help;
         const hint = id => hints[id]?.[lang === "ru" ? 0 : 1];

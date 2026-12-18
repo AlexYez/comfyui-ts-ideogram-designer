@@ -297,6 +297,13 @@
           "link": 3
         },
         {
+          "localized_name": "fast_model",
+          "name": "fast_model",
+          "shape": 7,
+          "type": "MODEL",
+          "link": 8
+        },
+        {
           "localized_name": "canvas_clip",
           "name": "canvas_clip",
           "shape": 7,
@@ -316,13 +323,6 @@
           "shape": 7,
           "type": "VAE",
           "link": 6
-        },
-        {
-          "localized_name": "fast_model",
-          "name": "fast_model",
-          "shape": 7,
-          "type": "MODEL",
-          "link": 8
         }
       ],
       "outputs": [
@@ -444,7 +444,7 @@
       2,
       0,
       5,
-      2,
+      3,
       "CLIP"
     ],
     [
@@ -452,7 +452,7 @@
       4,
       1,
       5,
-      3,
+      4,
       "CLIP"
     ],
     [
@@ -460,7 +460,7 @@
       3,
       0,
       5,
-      4,
+      5,
       "VAE"
     ],
     [
@@ -476,7 +476,7 @@
       6,
       0,
       5,
-      5,
+      2,
       "MODEL"
     ]
   ],

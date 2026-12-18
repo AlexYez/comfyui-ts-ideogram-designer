@@ -52,9 +52,54 @@ For each detail_ key, write a NEW short art direction sentence describing that o
 For portrait_ keys identify the corresponding input image in two to six English words using hair or facial features only. No clothing or lighting. Never mix subjects."""
 
 
+# Validate facts independently of the rewriter. On a lost constraint keep
+# the corresponding source sentence instead of asking the model again.
+_FACTS = (
+    (r"без|никак\w*|не|нет", r"no|not|never|avoid|without|free|exclude\w*|nothing|omit\w*|unchanged|only"),
+    (r"ч[её]рн\w*", r"black|ebony"), (r"бел\w*", r"white|ivory"),
+    (r"голуб\w*", r"light.blue|sky.blue|pale.blue|azure|cyan"),
+    (r"син(?:ий|яя|ее|ие|юю|его|ем|им|ей|их|ими)", r"blue|navy|indigo"),
+    (r"красн\w*", r"red|crimson|scarlet"), (r"зел[её]н\w*", r"green|emerald"),
+    (r"ж[её]лт\w*", r"yellow|gold\w*"), (r"оранжев\w*", r"orange"),
+    (r"бирюзов\w*", r"turquoise|teal|aqua"),
+    (r"дв[ае]|двое|двух", r"two|2|pair|duo|both"),
+    (r"три|трое|тр[её]х", r"three|3|trio"),
+    (r"четыре|четыр[её]х", r"four|4"), (r"пять|пяти", r"five|5"),
+)
+
+
+def missing_fact(source, output):
+    def contains(pattern, text):
+        return re.search(r"\b(?:" + pattern + r")\b", text, re.I)
+    prose = _PROTECTED.sub("", source)
+    for ru, en in _FACTS:
+        if contains(ru, prose) and not contains(en + "|" + ru, output):
+            return True
+    return any(not contains(re.escape(n), output) for n in re.findall(r"\b\d+\b", prose))
+
+
+def protect_caption(prompt, caption):
+    if prompt.lstrip().startswith("{"):
+        return
+    comp = caption.get("compositional_deconstruction") or {}
+    copies = [item for item in comp.get("elements", []) if item.get("type") == "text"]
+    quotes = re.findall(r'«([^»]+)»|"([^"]+)"|“([^”]+)”', prompt)
+    literals = ["".join(parts) for parts in quotes]
+    # Do not infer extra lettering from quoted names or reorder correct lines.
+    if len(copies) == len(literals) and len(set(literals)) == len(literals):
+        unmatched = [v for v in literals if not any(t.get("text") == v for t in copies)]
+        changed = [t for t in copies if t.get("text") not in literals]
+        if len(changed) == len(unmatched):
+            for item, value in zip(changed, unmatched):
+                item["text"] = value
+    if missing_fact(prompt, json.dumps(caption, ensure_ascii=False)) or any(
+            x not in [t.get("text") for t in copies] for x in literals):
+        caption["high_level_description"] = prompt + "\n" + caption.get("high_level_description", "")
+
+
 def refine_layout(layout, generate, mockup=False, portraits=()):
     """One request for editable prose. Literal text and geometry never enter the rewriter."""
-    from ._ideogram_helpers import _VISUAL_ONLY_DESC
+    from ._ideogram_helpers import _VISUAL_ONLY_DESC, PLACED_IMAGE_DESC
 
     comp = layout.get("compositional_deconstruction", {})
     fields = {"scene": (layout, "high_level_description"), "background": (comp, "background")}
@@ -65,7 +110,7 @@ def refine_layout(layout, generate, mockup=False, portraits=()):
     for index, element in enumerate(comp.get("elements", [])):
         key = f"layer_{index}"
         fields[key] = (element, "desc")
-        if element.get("type") == "obj" and not mockup and element.get("desc") not in (None, "", _VISUAL_ONLY_DESC):
+        if element.get("type") == "obj" and not mockup and element.get("desc") not in (None, "", _VISUAL_ONLY_DESC, PLACED_IMAGE_DESC):
             targets[key] = fields[key]
     request, literals = {}, {}
     for key, (obj, prop) in fields.items():
@@ -114,7 +159,8 @@ def refine_layout(layout, generate, mockup=False, portraits=()):
         for token, value in tokens.items():
             translated = translated.replace(token, value)
         obj, prop = fields[key]
-        obj[prop] = translated
+        if not missing_fact(obj[prop], translated):
+            obj[prop] = translated
     for key, (obj, prop) in targets.items():
         detail = values.get("detail_" + key, "")
         original = obj[prop]

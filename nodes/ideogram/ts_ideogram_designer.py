@@ -42,7 +42,7 @@ def caption_as_typed(text: str) -> str:
 
 
 def prepare_designer_layout(design, settings):
-    """Keep the chosen portrait and an explicit brief ahead of inherited defaults."""
+    """Keep visible layer directions when a reference supplies the identity."""
     brief = str(design.get("high_level_description") or "").strip()
     template = str(design.get("hld_brief_v") or "").strip()
     custom_brief = brief if brief and brief not in (template, design.get("hld_template_prompt")) and not design.get("hld_stale") else ""
@@ -55,9 +55,14 @@ def prepare_designer_layout(design, settings):
     layout["blocks"] = []
     for block in blocks:
         desc = str(block.get("desc") or "").strip()
-        if block.get("type") == "obj" and block.get("id") in bound_ids and (not desc or desc in (template, block.get("template_desc"))):
-            desc = "The supplied advertising artwork." if block.get("role") == "mockup_art" else "The person from the assigned portrait reference."
-            block = {**block, "desc": desc}
+        if block.get("type") == "obj" and block.get("id") in bound_ids:
+            # A matching template_desc is still the active brief. Only mockups
+            # replace the template artwork wholesale with the supplied print.
+            if block.get("role") == "mockup_art":
+                if not desc or desc in (template, block.get("template_desc")):
+                    block = {**block, "desc": "The supplied advertising artwork."}
+            elif not desc:
+                block = {**block, "desc": "The person from the assigned portrait reference."}
         layout["blocks"].append(block)
     if template and not design.get("separate_scene") and not design.get("background_explicit"):
         background = str(design.get("background") or "").strip()
@@ -83,13 +88,13 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
                     tooltip="Source image for editing, layout recognition or tracing.",
                 ),
                 IO.Model.Input("model", optional=True, tooltip="Standard: base Ideogram model, 4–16 steps (default 12)."),
-                IO.Clip.Input("canvas_clip", optional=True),
-                IO.Clip.Input("magic_clip", optional=True),
-                IO.Vae.Input("vae", optional=True),
                 IO.Model.Input(
                     "fast_model", optional=True, lazy=True,
                     tooltip="Fast: connect the MODEL output of Load LoRA (Model Only), 2–8 steps (default 3).",
                 ),
+                IO.Clip.Input("canvas_clip", optional=True),
+                IO.Clip.Input("magic_clip", optional=True),
+                IO.Vae.Input("vae", optional=True),
                 IO.String.Input(
                     "design_json",
                     default="",
@@ -143,10 +148,10 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
         mode: str = "designer",
         auto_prompt: str = "",
         model=None,
+        fast_model=None,
         canvas_clip=None,
         magic_clip=None,
         vae=None,
-        fast_model=None,
     ) -> IO.NodeOutput:
         from ._inference import load_asset, recognize, render, save_result
 
@@ -283,6 +288,7 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
                 "text": [caption],
                 "caption": [effective_prompt],
                 "mode": [mode],
+                "result_signature": [settings.get("resultSignature", "")],
                 "template_revision": [design.get("templateRevision", "")],
             },
         )
