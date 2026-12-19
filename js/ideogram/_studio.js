@@ -31,7 +31,7 @@ function qualityOf(settings) {
 }
 const sheet = document.createElement("link");
 sheet.rel = "stylesheet";
-sheet.href = new URL("./studio.css", import.meta.url).href;
+sheet.href = new URL("./studio.css?matte=2", import.meta.url).href;
 document.head.append(sheet);
 const view = ref => inputViewUrl(ref.filename, ref.subfolder || "", ref.type || "input");
 function applyAccent(root, value) {
@@ -71,6 +71,28 @@ async function droppedFiles(data) {
     }));
 }
 export function openStudio(node, options) {
+    // Import the active legacy workspace once. Keep the node's wire protocol
+    // stable: Designer owns the canvas, Edit owns an active source and mask.
+    const original = options.getDesign();
+    const previous = original.studio || {};
+    const legacy = options.mode === "prompt";
+    const editing = options.mode === "edit" && (previous.source || options.graphRef);
+    const studio = {...previous, unified:true};
+    let initial = original;
+    if (legacy) {
+        const profile = previous.modeSettings?.prompt || {};
+        initial = {...makeDefaultDesign(),high_level_description:options.getPrompt(),
+            aspect_ratio:profile.aspect || original.aspect_ratio, megapixels:profile.workingMP || original.megapixels};
+        studio.modeSettings = {...previous.modeSettings, designer:{...profile}};
+        studio.characterReferences = (previous.promptReferences || []).map((r,i) =>
+            ({...r,characterId:r.characterId || makeBlockId(),characterNumber:r.characterNumber || i+1,
+              referenceRole:r.referenceRole || (r.characterId ? "character" : "product")}));
+        if (node.properties.studioResults?.prompt) node.properties.studioResults.designer = node.properties.studioResults.prompt;
+        else delete (node.properties.studioResults || {}).designer;
+    }
+    options.mode = editing ? "edit" : "designer";
+    options.setMode(options.mode);
+    options.onSave({...initial,studio});
     const root = element(document.body, "section", null, TS_UI_CLASS + " ts-studio");
     root.tabIndex = -1;
     root.focus();
@@ -98,6 +120,16 @@ export function openStudio(node, options) {
         localStorage.setItem("ts.ideogram.assetsWidth", assets.offsetWidth);
     };
     const workspace = element(body, "section", null, "studio-work");
+    const browserToggle = button(body, "", toggleArtius);
+    workspace.before(browserToggle);
+    browserToggle.classList.add("studio-browser-toggle");
+    browserToggle.innerHTML = '<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>';
+    function syncBrowserToggle() {
+        browserToggle.setAttribute("aria-expanded", String(!!mounted));
+        browserToggle.ariaLabel = tr(mounted ? "collapseBrowser" : "openBrowser");
+        browserToggle.dataset.help = mounted ? "collapseBrowser" : "browser";
+        if (fold) fold.ariaLabel = tr("collapseBrowser");
+    }
     let panelObserver;
     function attachPanelDivider(panel) {
         const container = panel.parentElement;
@@ -316,7 +348,6 @@ export function openStudio(node, options) {
         const inputs = [mode, quality, stepsFor(state, quality), seed, workingMP(),
             !!state.enhance, state.imageStyle, state.referenceMP ?? "auto"];
         if (mode === "edit") inputs.push(source(),state.references,state.instruction,state.strokes,state.snapback !== false);
-        if (mode === "prompt") inputs.push(options.getPrompt(),state.promptReferences,canvasAspect());
         if (mode === "designer") {
             const {studio,ref,ref_hidden,ref_cleared,ref_explicit,language,...layout} = design();
             inputs.push(layout,state.characterReferences,state.exactType !== false);
@@ -351,8 +382,15 @@ export function openStudio(node, options) {
         studio.modeSettings = {...studio.modeSettings, [mode]:scoped};
         options.onSave({...layout, version:2, studio});
     }
+    function aspectLabel(aspect) {
+        const [width,height] = aspect.split("x").map(Number);
+        if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0) return aspect;
+        let a = width, b = height;
+        while (b) [a,b] = [b,a % b];
+        return (width/a)+"x"+(height/a);
+    }
     function canvasAspect() {
-        return (mode === "prompt" && prefs().aspect) || design().aspect_ratio || "1x1";
+        return design().aspect_ratio || "1x1";
     }
     function workingMP() {
         return (mode !== "designer" && prefs().workingMP) || design().megapixels || 1.048576;
@@ -398,7 +436,19 @@ export function openStudio(node, options) {
         if (settingsOpen && !e.composedPath().some(el => el.matches?.(".studio-settings,.studio-preferences")))
             dismissSettings();
     }, {capture:true, signal:subscriptions.signal});
+    root.addEventListener("pointerdown",e=>{
+        if (!e.target.closest(".studio-size-pop,.studio-format-quick") && root.querySelector(".studio-size-pop")) {
+            root.querySelector(".studio-size-pop").remove();
+            updateQueueControls();
+        }
+    },true);
     function key(e) {
+        if (e.key === "Escape" && root.querySelector(".studio-size-pop")) {
+            root.querySelector(".studio-size-pop").remove();
+            updateQueueControls();
+            e.stopPropagation();
+            return;
+        }
         if (settingsOpen && e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
@@ -442,20 +492,86 @@ export function openStudio(node, options) {
             options.onSave({ ...design(), ref: null, ref_cleared: true });
     }
     function source() { return mode === "edit" ? prefs().source || (!prefs().editSourceCleared && graphAsset) : design().ref; }
-    function setSource(ref) {
+    function hasLayout(work=design()) {
+        return !!(work.blocks?.length || work.layout_id || work.background || work.background_palette?.length || work.style?.preset_id);
+    }
+    function enterWorkspace(next, work) {
         disposeEditor();
-        if (mode === "edit") {
-            delete (node.properties.studioResults || {}).edit;
-            delete (node.properties.studioCaptions || {}).edit;
-            change({ source: ref, strokes: [] });
-        }
-        else
-            options.onSave({ ...design(), ref, ref_cleared: false, ref_hidden:false, ref_explicit: true });
-        result = false;
+        mode = next;
+        options.setMode(next);
+        options.onSave(work);
+        job = forMode(next);
+        frame = job?.frame || "";
+        views[next] = result = false;
         render();
+    }
+    function activateSource(ref, fromResult=false) {
+        if (job || submitting) return;
+        editor?.flush();
+        const current = design(), state = stored(), profile = prefs();
+        if (!fromResult && mode === "designer" && !current.blocks.length && state.characterReferences?.length >= maxReferences)
+            throw Error(tr("sourceLimit"));
+        if (!fromResult && mode === "edit" && state.strokes?.length && !window.confirm(tr("maskReplace"))) return false;
+        const shared = {...state.modeSettings?.edit, quality:qualityOf(profile),enhance:!!profile.enhance,
+            workingMP:workingMP(), referenceMP:profile.referenceMP ?? "auto",imageStyle:profile.imageStyle};
+        const next = {...state,source:ref, editSourceCleared:false, strokes:[],
+            references:fromResult ? [] : mode === "edit" ? state.references || []
+                : current.blocks.length ? [] : (state.characterReferences || []).map(({layoutBlock,...photo})=>photo),
+            instruction:fromResult ? "" : mode === "edit" ? state.instruction || "" : current.blocks.length ? "" : current.high_level_description || "",
+            modeSettings:{...state.modeSettings,edit:shared}};
+        delete (node.properties.studioResults || {}).edit;
+        delete (node.properties.studioCaptions || {}).edit;
+        enterWorkspace("edit",{...current,studio:next});
+        return true;
+    }
+    function leaveEdit(state) {
+        const next = {...state, editSourceCleared:true, strokes:[], references:[], instruction:""};
+        delete next.source;
+        delete next.referencesCounter;
+        for (const key of ["studioResults","studioCaptions","studioSignatures"]) delete (node.properties[key] || {}).edit;
+        return next;
+    }
+    function detachSource(confirmed=false) {
+        if (job || submitting) return;
+        if (confirmed !== true && prefs().strokes?.length && !window.confirm(tr("maskRemove"))) return;
+        const state = leaveEdit(stored());
+        enterWorkspace("designer",{...design(),studio:state});
+    }
+    async function useResult(ref) {
+        const response = await fetch(view(ref));
+        if (!response.ok) throw Error(tr("invalid"));
+        const blob = await response.blob();
+        const input = await upload(new File([blob],ref.filename,{type:blob.type}));
+        if (root.isConnected && node.properties.studioResults?.[mode] === ref) activateSource(input,true);
+    }
+    async function sourceToLayout(aspect) {
+        if (job || submitting || !source()) return;
+        const warning = prefs().strokes?.length ? "maskToLayer" : design().blocks.length ? "sourceConfirm" : null;
+        if (warning && !window.confirm(tr(warning))) return;
+        const ref = source();
+        const img = new Image();
+        img.src = view(ref);
+        await img.decode();
+        if (!root.isConnected || mode !== "edit" || source()?.filename !== ref.filename) return;
+        const state = stored(), profile = prefs();
+        const base = {...makeDefaultDesign(),aspect_ratio:aspectLabel(img.naturalWidth+"x"+img.naturalHeight),
+            megapixels:workingMP(),high_level_description:state.instruction || "",
+            blocks:[{type:"obj",asset:ref,id:makeBlockId(),desc:"",rect:{x:0,y:0,w:1,h:1}}],
+            studio:{...leaveEdit(state),characterReferences:state.references || [],
+                modeSettings:{...state.modeSettings,designer:{...state.modeSettings?.designer,
+                quality:qualityOf(profile),enhance:!!profile.enhance,referenceMP:profile.referenceMP,imageStyle:profile.imageStyle}}}};
+        delete (node.properties.studioResults || {}).designer;
+        inspectorViews.delete("designer");
+        enterWorkspace("designer",base);
+        if (typeof aspect === "string" && aspect !== base.aspect_ratio) {
+            editor.resizeLayout(aspect);
+            editor.flush();
+            editor.checkpoint();
+        }
     }
     function unmountBrowser() {
         fold?.remove();
+        fold = null;
         mounted?.unmount();
         mounted = null;
     }
@@ -479,7 +595,28 @@ export function openStudio(node, options) {
             fold.innerHTML = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="m4 4 8 8m0-8-8 8"/></svg>';
         }
         assets.hidden = !mounted;
-        render();
+        syncBrowserToggle();
+    }
+    function validateGeneration() {
+        const edit = mode === "edit";
+        const key = edit ? "references" : "characterReferences";
+        const settings = prefs();
+        checkCapacity(key, 0);
+        const prompt = (edit ? settings.instruction : design().high_level_description)?.trim() || "";
+        if (edit) {
+            if (!source()) throw Error(tr("need"));
+            if (!prompt && !settings.imageStyle?.length) throw Error(tr("needEdit"));
+            const strokes = settings.strokes || [];
+            if (strokes.at(-1)?.tool === "erase" && (!strokes.some(s => s.tool !== "erase") ||
+                workspace.querySelector("canvas[data-edit-source]")?.hasMaskInk?.() === false))
+                throw Error(tr("emptyMask"));
+        } else if (!prompt && !hasLayout()) throw Error(tr("needPrompt"));
+        for (const [,role,num] of prompt.matchAll(/@(Character|Персонаж|Product|Предмет) (\d+)\b/giu)) {
+            const product = /^(Product|Предмет)$/iu.test(role);
+            if (!characterGroups(key).some(g => Number(g.number) === Number(num) &&
+                    (g.photos[0].ref.referenceRole === "product") === product))
+                throw Error(tr("missingTag"));
+        }
     }
     function run(recognition = false, readSource = false, recognitionAsset = null) {
         if (job || submitting) return;
@@ -489,7 +626,7 @@ export function openStudio(node, options) {
             try {
             editor?.flush();
             if (!recognition && !readSource) {
-                checkCapacity({designer:"characterReferences", edit:"references", prompt:"promptReferences"}[mode], 0);
+                validateGeneration();
             }
             const runMode = mode, prompt = options.getPrompt(), hasSource = !!source();
             views[mode] = result;
@@ -530,7 +667,7 @@ export function openStudio(node, options) {
                 throw Error(tr("need"));
             // Trim only the execution graph. Keep both branches in the PNG workflow.
             if (recognition || readSource || quality !== "fast") delete target.inputs.fast_model;
-            if (runMode === "designer") delete target.inputs.magic_clip;
+            if (runMode === "designer" && (hasLayout(work) || !settings.enhance)) delete target.inputs.magic_clip;
             if (!recognition && !readSource) {
                 const fast = quality === "fast";
                 if (fast) delete target.inputs.model;
@@ -640,15 +777,10 @@ export function openStudio(node, options) {
         }
     }
     function updateQueueControls() {
-        for (const tab of header.querySelectorAll("nav [data-mode]")) {
-            const item = forMode(tab.dataset.mode);
-            tab.dataset.state = item ? (item.started ? "running" : "queued") : "";
-            tab.title = tr(tab.dataset.mode) + (item ? " · " + tr(item.started ? "generating" : "queued") : "");
-        }
         const action = header.querySelector(".studio-run");
         if (action) {
             action.textContent = job ? tr(job.stopping ? "stopping" : job.started ? "stop" : "cancelQueued") : "▶ " + tr("run");
-            action.disabled = job ? !!job.stopping : submitting || !!workspace.querySelector(".studio-ratio-fields [aria-invalid=true]");
+            action.disabled = job ? !!job.stopping : submitting || !!root.querySelector(".studio-ratio-fields [aria-invalid=true]");
         }
         displayProgress();
         if (job && !job.started && job.position) count.textContent = tr("queued") + " · " + job.position;
@@ -662,11 +794,12 @@ export function openStudio(node, options) {
         }
         if (msg.graph_ref?.[0]) {
             graphAsset = { filename: msg.graph_ref[0], type: "input" };
-            if (item.readSource && item.mode === "designer") {
-                disposeEditor();
-                options.onSave({ ...design(), ref: graphAsset, ref_cleared: false, ref_hidden:false, ref_explicit: true });
+            if (item.readSource) {
+                finish(item);
+                updateQueueControls();
+                handle(activateSource)(graphAsset);
+                return;
             }
-            if (item.readSource && item.mode === "edit") change({source:graphAsset, strokes:[]});
         }
         if (msg.recognized && msg.ticket?.[0] === item.ticket) {
             let caption, replacement;
@@ -681,19 +814,22 @@ export function openStudio(node, options) {
                 const ref = item.recognitionRef || graphAsset;
                 const [w,h] = String(caption.aspect_ratio || "").split(":").map(Number);
                 if (Number.isSafeInteger(w) && Number.isSafeInteger(h) && w > 0 && h > 0) {
-                    let a = w, b = h;
-                    while (b) [a,b] = [b,a % b];
-                    replacement.aspect_ratio = (w/a) + "x" + (h/a);
+                    replacement.aspect_ratio = aspectLabel(w+"x"+h);
                 } else replacement.aspect_ratio = design().aspect_ratio;
                 for (const block of replacement.blocks) {
                     block.recognized = true;
                     block.trace = {filename:ref?.filename, rect:{...block.rect}, content:block.text || block.desc};
                 }
-                options.onSave({...replacement, ref, ref_explicit:true, studio:stored()});
+                const state = {...leaveEdit(stored()),characterReferences:[]};
+                options.onSave({...replacement, ref, ref_explicit:true, studio:state});
+                mode = "designer";
+                options.setMode(mode);
+                inspectorViews.delete(mode);
+                views.designer = false;
                 delete (node.properties.studioResults || {}).designer;
                 delete (node.properties.studioCaptions || {}).designer;
                 if (mode === "designer") result = false;
-            } else if (mode === "designer") showNotice(tr("noLayout"));
+            } else showNotice(tr("noLayout"));
         }
         else if (msg.images?.[0]) {
             const key = msg.mode?.[0] || item.mode;
@@ -706,7 +842,8 @@ export function openStudio(node, options) {
         views[item.mode] = !!msg.images?.[0];
         finish(item);
         if (item.mode === mode && !item.generation) result = false;
-        if (item.mode === mode) refreshCurrentView();
+        if (msg.recognized || msg.images?.[0] && item.mode === mode && mode === "edit") render();
+        else if (item.mode === mode) refreshCurrentView();
         else updateQueueControls();
     };
     function switcher(parent, name, checked, update, help) {
@@ -776,7 +913,7 @@ export function openStudio(node, options) {
                 change({[key]:slider.valueAsNumber});
             };
         }
-        const refsLabel = element(box, "label", tr("refSize") + " · " + tr(mode));
+        const refsLabel = element(box, "label", tr("refSize"));
         const refs = element(refsLabel, "select");
         refs.dataset.help = "refs";
         refs.style.display = "block";
@@ -826,11 +963,14 @@ export function openStudio(node, options) {
         const index = levels.reduce((best,n,i) => Math.abs(n-value)<Math.abs(levels[best]-value) ? i : best,0);
         const input = field.querySelector("input");
         input.value = index;
+        input.style.setProperty("--fill", (100 * index / (levels.length - 1)) + "%");
         const displayed = Math.abs(levels[index] - value) < 0.05 ? levels[index] : Math.round(value*100)/100;
         const txt = displayed.toLocaleString(lang()) + " " + tr("mpUnit");
         field.querySelector("output").textContent = txt;
         input.setAttribute("aria-valuetext", txt);
         const dims = dimsFromAspectMp(canvasAspect(), workingMP());
+        const ratio = workspace.querySelector(".studio-format-quick");
+        if (ratio && mode === "designer") ratio.textContent = aspectLabel(canvasAspect()).replace("x",":");
         field.title = mode === "edit" ? tr("editResolution") : dims.w + " × " + dims.h;
     }
     function qualitySliders() {
@@ -840,9 +980,9 @@ export function openStudio(node, options) {
         label.dataset.quality = "output";
         label.dataset.help = title;
         element(label,"span",tr(title));
-        element(label,"output");
         const input = element(label,"input");
         input.type = "range"; input.min = 0; input.max = levels.length-1; input.step = 1;
+        element(label,"output");
         input.ariaLabel = tr(title);
         input.oninput = () => {
             const value = levels[Number(input.value)];
@@ -855,7 +995,7 @@ export function openStudio(node, options) {
         refreshQuality();
     }
     function resetMode() {
-        if (job || submitting || !window.confirm(tr("resetConfirm") + " " + tr(mode) + "?")) return;
+        if (job || submitting || !window.confirm(tr(mode === "edit" ? "resetEditConfirm" : "resetConfirm"))) return;
         disposeEditor();
         const current = design(), studio = {...stored()}, modes = {...studio.modeSettings};
         for (const key of ["prompt","edit"]) {
@@ -864,32 +1004,41 @@ export function openStudio(node, options) {
         modes[mode] = {quality:"standard",enhance:false,referenceMP:"auto",workingMP:1.048576,aspect:"1x1",customFormat:null,lastCustomFormat:null};
         studio.modeSettings = modes;
         if (mode === "edit") {
-            modes.edit.snapback = true;
-            for (const key of ["source","references","referencesCounter","instruction","maskTool","brush","strokes"]) delete studio[key];
-            studio.editSourceCleared = true;
-        } else if (mode === "prompt") {
-            options.setPrompt("");
-            delete studio.promptReferences;
-            delete studio.promptReferencesCounter;
+            options.onSave({...current,studio});
+            detachSource(true);
+            return;
         } else {
-            for (const key of ["visualGuide","exactType","proofObjects","proofBackground"]) delete studio[key];
+            inspectorViews.delete("designer");
+            for (const key of ["visualGuide","exactType","proofObjects","proofBackground","proofBackdrop"]) delete studio[key];
             delete studio.recognitionSource;
             delete studio.characterReferences;
             delete studio.characterNumberCounter;
             delete studio.separateCharacters;
         }
-        const clean = mode === "designer" ? {...makeDefaultDesign(),ref_cleared:true,aspect_ratio:"1x1",megapixels:1.048576} : current;
+        delete studio.imageStyle;
+        const clean = {...makeDefaultDesign(),ref_cleared:true,aspect_ratio:"1x1",megapixels:1.048576};
         options.onSave({...clean,studio});
         delete (node.properties.studioResults || {})[mode];
         delete (node.properties.studioCaptions || {})[mode];
         result = false;
         render();
     }
+    const addImage = async ref => {
+        const target = editor;
+        if (!target || mode !== "designer") return;
+        const image = new Image();
+        image.src = view(ref);
+        await image.decode();
+        if (editor !== target || !root.isConnected) return;
+        if (prefs().characterReferences?.length >= maxReferences && design().layout_id !== "ad_mockup")
+            throw Error(tr("imageSlotLimit"));
+        target.placeImages([ref],[image.naturalWidth/image.naturalHeight]);
+    };
     function refreshCurrentView() {
-        if (mode === "edit" && refreshEditView) refreshEditView();
-        else render();
+        render();
     }
     function render() {
+        root.querySelector(".studio-size-pop")?.remove();
         const oldEditCanvas = workspace.querySelector("canvas[data-edit-source]");
         paintEditFrame = null;
         refreshEditView = null;
@@ -902,18 +1051,7 @@ export function openStudio(node, options) {
         const brand = element(header, "strong", null, "studio-brand");
         element(brand, "span", "TS");
         brand.append(" Ideogram Designer");
-        const tabs = element(header, "nav");
-        for (const m of ["prompt", "designer", "edit"])
-            button(tabs, tr(m), () => {
-                disposeEditor();
-                if (!job) views[mode] = result;
-                mode = m;
-                job = forMode(m);
-                frame = job?.frame || "";
-                options.setMode(m);
-                result = showingRun(job) || (views[m] ?? false);
-                render();
-            }, m === mode).dataset.mode = m;
+        const tools = element(header, "div", null, "studio-tools");
         qualitySliders();
         const actions = element(header, "div", null, "studio-header-actions");
         const generationOptions = element(actions, "div", null, "studio-generation-options");
@@ -954,52 +1092,56 @@ export function openStudio(node, options) {
         closeButton.title = closeButton.ariaLabel = tr("close");
         if (settingsOpen)
             settings();
-        const tools = element(workspace, "div", null, "studio-tools");
-        if (mounted) tools.classList.add("with-browser");
-        if (!mounted)
-            button(element(tools, "div", null, "studio-browser-launch"), "Artius Browser", toggleArtius);
-        const reset = button(tools, tr("resetMode"), resetMode);
-        reset.classList.add("studio-reset-mode");
-        reset.disabled = !!job || submitting;
+        syncBrowserToggle();
         const saved = node.properties?.studioResults?.[mode];
-        let sourceButton, resultButton, copyResult;
+        let sourceButton, resultButton;
         function selectView(showResult) {
             if (result === showResult) return;
             result = showResult;
             refreshCurrentView();
         }
-        if (mode !== "prompt") {
-            const viewsBar = mode === "designer" ? element(tools, "div", null, "studio-design-views") : tools;
-            sourceButton = button(viewsBar, tr(mode === "edit" ? "source" : "layout"), () => selectView(false), !result);
-            resultButton = button(viewsBar, tr("result"), () => selectView(true), result);
-            resultButton.disabled = !saved;
-            resultButton.dataset.resultView = "";
-        } else header.querySelector('[data-mode="prompt"]').dataset.resultView = "";
-        checkResult();
-        if (mode === "designer" && result && saved && node.properties.studioCaptions?.designer) {
-            copyResult = button(tools, tr("copyPrompt"), handle(async () => {
-                const caption = node.properties.studioCaptions?.[mode];
-                if (!caption) return;
-                await navigator.clipboard.writeText(caption);
-                showNotice(tr("promptCopied"));
-            }));
+        const viewsBar = element(tools, "div", null, "studio-design-views");
+        sourceButton = button(viewsBar, tr("layout"), () => selectView(false), !result);
+        resultButton = button(viewsBar, tr("result"), () => selectView(true), result);
+        resultButton.disabled = !saved;
+        resultButton.dataset.resultView = "";
+        const actionsBar = document.createDocumentFragment();
+        if (result && saved) {
+            const edit = button(actionsBar,tr("useResult"),handle(()=>useResult(saved)));
+            edit.dataset.action = "use-result";
+            edit.disabled = !!job;
+        } else if (mode === "edit") {
+            const back = button(actionsBar,tr("detachSource"),detachSource);
+            back.disabled = !!job;
+            back.dataset.action = "detach";
+            const layers = button(actionsBar,tr("sourceLayers"),handle(() => sourceToLayout()));
+            layers.disabled = !!job;
+            layers.dataset.help = "sourceLayers";
+            const recognize = button(actionsBar,tr("recognize"),()=>run(true,false,source()));
+            recognize.disabled = !!job;
         }
-        if (node.inputs?.some(i => i.name === "image" && i.link != null) && mode !== "prompt")
-            button(tools, tr("fromGraph"), () => run(false, true));
+        checkResult();
+        if (node.inputs?.some(i => i.name === "image" && i.link != null))
+            button(actionsBar, tr("fromGraph"), () => run(false, true));
         let underlay;
-        if (mode === "designer" && !result && design().ref?.filename) {
-            underlay = switcher(tools, tr("underlay"), !design().ref_hidden, visible => {
+        if (mode === "designer" && design().ref?.filename) {
+            underlay = switcher(actionsBar, tr("underlay"), !design().ref_hidden, visible => {
                 disposeEditor();
                 options.onSave({...design(), ref_hidden:!visible});
                 render();
             });
         }
+        if (underlay) underlay.dataset.underlay = "";
         const content = element(workspace, "div", null, "studio-content");
         const viewKey = mode;
         if (!inspectorViews.has(viewKey)) inspectorViews.set(viewKey, {heights:new Map(), expanded:new Set()});
         const state = inspectorViews.get(viewKey);
         if (mode === "designer") {
-            editor = openIdeogramEditor(node, { design: design(), presets: options.presets, magicControl, formatControl, inspectorState:state, historyStudio, restoreHistory,
+            editor = openIdeogramEditor(node, { design: design(), presets: options.presets, magicControl, inspectorState:state,
+                pasteImage: handle(async file => {
+                    const ref = await upload(file);
+                    if (content.isConnected) await addImage(ref);
+                }), historyStudio, restoreHistory,
                 onTemplateSelected: () => {
                     delete (node.properties.studioResults || {}).designer;
                     delete (node.properties.studioCaptions || {}).designer;
@@ -1015,7 +1157,7 @@ export function openStudio(node, options) {
                     content.querySelector(".ts-ideoe-stagewrap").hidden = false;
                     sourceButton.classList.add("active");
                     resultButton.classList.remove("active");
-                    copyResult?.remove();
+                    content.querySelector('[data-action="use-result"]')?.remove();
                 },
                 characterReferences: (side, field) => referenceField(side, field, "characterReferences"),
                 objectReference, characterPreview: (id, role) => selectedReference(characterGroups(), id, role)?.photos[0]?.ref,
@@ -1038,13 +1180,27 @@ export function openStudio(node, options) {
                         seedControl(seedGroup);
                 } });
             const inspectorTabs = content.querySelector(".studio-design-tabs");
-            const recognizeButton = button(inspectorTabs, tr("recognize"), () => {
+            const toolbar = element(inspectorTabs, "div", null, "studio-layout-actions");
+            const templates = inspectorTabs.querySelector('[data-key="templates"]');
+            toolbar.append(templates);
+            const recognizeButton = button(toolbar, tr("recognize"), () => {
                 if (source() || prefs().recognitionSource || node.inputs?.some(i => i.name === "image" && i.link != null)) run(true);
                 else choose(ref => run(true, false, ref));
             });
             recognizeButton.dataset.dropAction = "recognize";
             recognizeButton.title = tr("dropRecognize");
-            inspectorTabs.querySelector("[data-key=settings]").before(recognizeButton);
+            recognizeButton.dataset.short = tr("scanLayout");
+            for (const [control, path] of [
+                [templates, "M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z"],
+                [recognizeButton, "M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M7 8h10v8H7zM7 12h10M11 8v8"],
+            ]) {
+                const label = control.textContent;
+                control.ariaLabel = label;
+                control.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' + path + '"/></svg>';
+                element(control, "span", label);
+            }
+            inspectorFormat(toolbar);
+            inspectorTabs.append(actionsBar);
             if (result) {
                 const canvas = content.querySelector(".ts-ideoe-stagewrap");
                 canvas.hidden = true;
@@ -1072,53 +1228,27 @@ export function openStudio(node, options) {
         else {
             const stage = element(content, "div", null, "studio-stage");
             const side = element(content, "aside", null, "studio-inspector");
-            if (mode === "edit") {
-                const slider = editControls(side);
-                refreshEditView = (previousCanvas = stage.querySelector("canvas[data-edit-source]")) => {
-                    const output = node.properties.studioResults?.edit;
-                    sourceButton.classList.toggle("active", !result);
-                    resultButton.classList.toggle("active", result);
-                    resultButton.disabled = !output && !job?.generation;
-                    reset.disabled = !!job || submitting;
-                    stage.replaceChildren();
-                    paintEditFrame = renderEditCanvas(stage, {
-                        ref:source(), saved:output, oldCanvas:previousCanvas, slider,
-                        showResult:result, sampling:result && !!job?.generation, initialFrame:frame,
-                        tr, view, prefs, accent:() => root.style.getPropertyValue("--ts-accent"),
-                        acceptsImageDrop:data => data.types.includes("Files") || data.types.includes(mime),
-                        chooseSource:() => choose(ref => {
-                            if (root.isConnected && mode === "edit") setSource(ref);
-                        }),
-                        onStroke:stroke => change({strokes:[...(prefs().strokes || []), stroke]}),
-                    });
-                    updateQueueControls();
-                };
-                refreshEditView(oldEditCanvas);
-            } else {
-                const live = result && job?.generation && job.mode === mode;
-                const src = live && frame || (saved && view(saved));
-                if (src)
-                    element(stage, "img", null, live ? "studio-live" : "").src = src;
-                else {
-                    const paper = element(stage, "div", null, "studio-blank");
-                    const ratio = canvasAspect();
-                    const [w,h] = ratio.split("x").map(Number);
-                    paper.style.setProperty("--paper-ratio", w / h);
-                    element(paper, "span", tr("emptyCanvas"));
-                    element(paper, "small", ratio.replace("x"," : "));
-                    if (live) {
-                        const img = element(stage, "img", null, "studio-live");
-                        img.style.display = "none";
-                        img.onload = () => {
-                            paper.remove();
-                            img.style.removeProperty("display");
-                            img.onload = null;
-                        };
-                    }
-                }
-            }
-            if (mode === "prompt") promptFields(side);
-
+            const editTabs = element(side, "nav", null, "studio-design-tabs");
+            editTabs.append(actionsBar);
+            inspectorFormat(editTabs);
+            const slider = editControls(side);
+            refreshEditView = (previousCanvas = stage.querySelector("canvas[data-edit-source]")) => {
+                const output = node.properties.studioResults?.edit;
+                sourceButton.classList.toggle("active", !result);
+                resultButton.classList.toggle("active", result);
+                resultButton.disabled = !output && !job?.generation;
+                stage.replaceChildren();
+                paintEditFrame = renderEditCanvas(stage, {
+                    ref:source(), saved:output, oldCanvas:previousCanvas, slider,
+                    showResult:result, sampling:result && !!job?.generation, initialFrame:frame,
+                    tr, view, prefs, accent:() => root.style.getPropertyValue("--ts-accent"),
+                    acceptsImageDrop:data => data.types.includes("Files") || data.types.includes(mime),
+                    chooseSource:() => choose(activateSource),
+                    onStroke:stroke => change({strokes:[...(prefs().strokes || []), stroke]}),
+                });
+                updateQueueControls();
+            };
+            refreshEditView(oldEditCanvas);
         }
         const panel = content.querySelector(".ts-ideoe-layers, .studio-inspector");
         attachPanelDivider(panel);
@@ -1139,6 +1269,8 @@ export function openStudio(node, options) {
             for (const input of root.querySelectorAll(".studio-magic input")) input.checked = v;
         }, "magic");
         parent.lastElementChild.classList.add("studio-magic");
+    }
+    function stylePicker(parent) {
         styleControl(parent, {
             root, items:options.presets.imageStyles, state:styleViews[mode] ??= {}, lang:lang(),
             legacyItems:options.presets.legacyImageStyles,
@@ -1178,21 +1310,28 @@ export function openStudio(node, options) {
         change({characterReferences:list, characterNumberCounter:numberCounter});
         editor?.checkpoint();
     }
-    function addCharacterPhotos(photos, groupId, together) {
+    function addCharacterPhotos(photos, groupId, together, role="character") {
         const groups = characterGroups();
         if (groupId && !groups.some(group => group.id === groupId)) return;
         let nextNumber = Math.max(prefs().characterNumberCounter || 0, ...groups.map(group => group.number));
         const existing = groups.find(group => group.id === groupId);
         const shared = existing || (together ? {id:makeBlockId(), number:++nextNumber} : null);
-        const added = photos.map(photo => ({...photo, characterId:shared?.id || makeBlockId(), characterNumber:shared?.number || ++nextNumber}));
+        const added = photos.map(photo => ({...photo, referenceRole:existing?.photos[0]?.ref.referenceRole || role, characterId:shared?.id || makeBlockId(), characterNumber:shared?.number || ++nextNumber}));
         saveCharacterPhotos([...characterPhotos(groups), ...added], nextNumber);
     }
-    function appendReferences(key, photos, groupId, together) {
+    function appendReferences(key, photos, groupId, together, role) {
         if (key === "characterReferences" && design().layout_id === "ad_mockup")
             return addCharacterPhotos(photos, undefined, false);
-        if (key === "characterReferences") return addCharacterPhotos(photos, groupId, together);
+        if (key === "characterReferences") return addCharacterPhotos(photos, groupId, together, role);
         const current = prefs()[key] || [];
-        if (!groupId) return change({[key]: [...current, ...photos]});
+        if (!groupId) {
+            if (!role) return change({[key]: [...current,...photos]});
+            let n = Math.max(prefs()[key+"Counter"] || 0,...current.map(x=>x.characterNumber || 0));
+            const id = makeBlockId(), number = ++n;
+            const added = photos.map((photo,i)=>({...photo,referenceRole:role,
+                characterId:together || !i ? id : makeBlockId(),characterNumber:together || !i ? number : ++n}));
+            return change({[key]:[...current,...added],[key+"Counter"]:n});
+        }
         const groups = characterGroups(key);
         const group = groups.find(item => item.id === groupId);
         if (!group) return;
@@ -1201,25 +1340,29 @@ export function openStudio(node, options) {
         const counter = key + "Counter";
         const number = first.ref.characterNumber || Math.max(prefs()[counter] || 0,
             ...current.map(ref => ref.characterNumber || 0)) + 1;
-        const bind = ref => ({...ref, characterId:id, characterNumber:number});
+        const bind = ref => ({...ref, characterId:id, characterNumber:number,referenceRole:first.ref.referenceRole || "product"});
         const list = current.slice();
         list[first.index] = bind(first.ref);
         if (!first.ref.characterId) {
             const slot = firstReference(key) + first.index;
-            rewriteReferences(key, (token, image) => Number(image) === slot ? "@" + tr("characterSlot") + " " + number : token);
+            rewriteReferences(key, (token, image) => Number(image) === slot ? "@" + tr(bind(first.ref).referenceRole + "Slot") + " " + number : token);
         }
         change({[key]: [...list, ...photos.map(bind)], [counter]: Math.max(prefs()[counter] || 0, number)});
     }
     function rewriteReferences(key, replace, idea) {
         const edit = key === "references";
         const prompt = idea ? idea.value : edit ? prefs().instruction || "" : options.getPrompt();
-        const updated = prompt.replace(/\bimage ([1-5])\b|@(?:Character|Персонаж) (\d+)\b/giu, replace);
+        const updated = prompt.replace(/\bimage ([1-5])\b|@(?:Character|Персонаж|Product|Предмет) (\d+)\b/giu, replace);
         if (prompt === updated) return;
         if (idea) {
             idea.value = updated;
             idea.oninput();
+            editor?.flush();
         } else if (edit) change({instruction:updated});
         else options.setPrompt(updated);
+    }
+    function groupName(group) {
+        return tr(group.photos[0].ref.referenceRole === "product" ? "productSlot" : "characterSlot") + " " + group.number;
     }
     function selectedReference(groups, id, role) {
         return groups.find(group => group.layoutBlock === id) || (role === "mockup_art" ? groups[0] : undefined);
@@ -1267,10 +1410,10 @@ export function openStudio(node, options) {
                     image.alt = "";
                 }
             }
-            element(item, "span", group ? (mockup ? "№" : tr("characterSlot") + " ") + group.number : tr("noObjectReference"));
+            element(item, "span", group ? (mockup ? "№" + group.number : groupName(group)) : tr("noObjectReference"));
         }
         showChoice(summary, selected);
-        if (selected && !mockup) element(parent, "small", tr("portraitLayerHint"), "studio-layer-hint");
+        if (selected && !mockup) element(parent, "small", tr(selected.photos[0].ref.referenceRole === "product" ? "productLayerHint" : "portraitLayerHint"), "studio-layer-hint");
         const choices = element(picker, "div", null, "studio-object-reference-list");
         for (const group of mockup ? groups : [null, ...groups]) {
             const choice = button(choices, "", () => {
@@ -1325,26 +1468,62 @@ export function openStudio(node, options) {
         const character = key === "characterReferences";
         const mockup = character && design().layout_id === "ad_mockup";
         const hint = tr(mockup ? "mockupHint" : character ? "characterHint" : "dropRefs");
-        const refLabel = tr(character && !mockup ? "characterRefs" : "refs");
+        const refLabel = tr("refs");
         const used = (prefs()[key] || []).length;
         const limit = referenceLimit(key);
         if (character && !mockup) refs.dataset.help = "characterDrop";
         else delete refs.dataset.help;
-        element(refs, "small", refLabel + " · " + used + "/" + limit, "studio-character-count");
+        const addRow = element(refs,"div",null,"studio-role-row");
+        const heading = element(addRow, "div", null, "studio-character-count");
+        if (character) element(heading, "strong", tr("images"));
+        element(heading, "small", refLabel + " · " + used + "/" + limit);
+        function imageAction(name, path, action) {
+            const control = button(addRow, "", action);
+            control.classList.add("studio-image-action");
+            control.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
+            element(control, "span", tr(name));
+            if (name === "openSource" && lang() === "ru") {
+                control.ariaLabel = tr(name);
+                control.dataset.short = tr("editShort");
+            }
+            return control;
+        }
+        if (character) {
+            const sourceAdd = imageAction("openSource","M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M17 3l4 4-10 10-5 1 1-5zM15 5l4 4",()=>choose(activateSource));
+            sourceAdd.dataset.dropAction = "source";
+            sourceAdd.dataset.help = "openSource";
+            sourceAdd.disabled = !!job || submitting;
+            const layerAdd = imageAction("addImage","M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5",()=>choose(addImage));
+            layerAdd.dataset.help = "addImage";
+            layerAdd.dataset.action = "add-image";
+            layerAdd.dataset.dropAction = "layer";
+        }
+        const defaultRole = character ? "character" : "product";
+        if (!mockup && used < limit) {
+            const add = imageAction("addReference", "M11 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M3 17l6-6 4 4 3-3 5 5M18 2v6m-3-3h6", () => {
+                targetGroup = undefined;
+                file.value = "";
+                file.click();
+            });
+            add.dataset.references = key;
+            add.dataset.action = "add-reference";
+            add.dataset.help = "characterDrop";
+        }
         const strip = element(refs, "div", null, "studio-ref-strip");
         strip.ariaLabel = refLabel + " · " + used + "/" + limit;
         strip.setAttribute("role", "group");
         const feedback = element(refs, "small", null, "studio-ref-feedback");
         feedback.setAttribute("role", "status");
+        strip.hidden = !mockup && !used;
         let targetGroup;
         file.onchange = handle(async () => {
             const startMode = mode;
             const groupId = targetGroup;
             checkCapacity(key, file.files.length);
             const added = await Promise.all([...file.files].map(upload));
-            if (!added.length || !root.isConnected || startMode !== mode) return;
+            if (!added.length || !refs.isConnected || startMode !== mode) return;
             checkCapacity(key, added.length);
-            appendReferences(key, added, groupId, true);
+            appendReferences(key, added, groupId, true, defaultRole);
             refreshReferences(key);
         });
         function updatePhotos(list, beforeSave) {
@@ -1357,12 +1536,45 @@ export function openStudio(node, options) {
         }
         const promptField = () => promptBox.querySelector("[data-prompt-tags]");
         const insertToken = token => {
-            if (promptBox.matches("details")) promptBox.open = true;
             promptField().insertReference(token);
         };
+        function rolePicker(parent, group, currentRole) {
+            const picker = element(parent, "label", null, "studio-ref-role");
+            picker.dataset.help = currentRole + "Role";
+            picker.dataset.role = currentRole;
+            const icon = currentRole === "product"
+                ? "M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10"
+                : "M17 7a5 5 0 1 1-10 0 5 5 0 1 1 10 0M3 22v-2a7 6 0 0 1 7-6h4a7 6 0 0 1 7 6v2";
+            picker.innerHTML = '<svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="' + icon + '"/></svg>';
+            element(picker, "span", tr(currentRole + "Slot"));
+            const select = element(picker, "select");
+            select.ariaLabel = tr("referenceRole") + " " + group.number;
+            for (const role of ["character", "product"])
+                element(select, "option", tr(role + "Slot")).value = role;
+            select.value = currentRole;
+            select.onchange = () => {
+                const role = select.value;
+                if (role === currentRole) return;
+                const list = character ? characterPhotos(characterGroups()) : [...prefs()[key]];
+                const first = group.photos[0];
+                const number = character || first.ref.characterNumber ? group.number :
+                    Math.max(prefs()[key+"Counter"] || 0,...list.map(r=>r.characterNumber || 0)) + 1;
+                for (const {index} of group.photos)
+                    list[index] = {...list[index], characterId:group.id, characterNumber:number, referenceRole:role};
+                const token = "@" + tr(role + "Slot") + " " + number;
+                updatePhotos(list, () => rewriteReferences(key, (tag, image, id) => {
+                    if (Number(id) === number || (!first.ref.characterId && !character &&
+                            Number(image) === firstReference(key) + first.index)) return token;
+                    return tag;
+                }, character ? promptField() : null));
+                Array.from(refs.querySelectorAll(".studio-character-card"))
+                    .find(card => card.dataset.characterId === group.id)?.querySelector("select")?.focus({preventScroll:true});
+            };
+        }
         function dragReference(control, token) {
             control.draggable = true;
             control.ondragstart = event => {
+                if (event.target.closest(".studio-ref-role")) return event.preventDefault();
                 event.stopPropagation();
                 event.dataTransfer.clearData();
                 event.dataTransfer.setData(promptReferenceMime, token);
@@ -1374,12 +1586,8 @@ export function openStudio(node, options) {
                 event.dataTransfer.effectAllowed = "copy";
             };
         }
-        function referenceTile(card, ref, i, characterToken, groupId) {
+        function referenceTile(card, ref, i, token) {
             const tile = element(card, "div", null, "studio-ref-tile");
-            if (!characterToken) {
-                tile.dataset.references = key;
-                tile.dataset.characterId = groupId;
-            }
             const crop = button(tile, "", () => openReferenceCrop({
                 ref, view, upload, tr, parent:root,
                 save: updated => {
@@ -1395,14 +1603,7 @@ export function openStudio(node, options) {
             thumbnail.src = view(ref);
             element(crop, "span", "⌗", "studio-crop-icon");
             const slot = String(firstReference(key) + i);
-            const token = "image " + slot;
-            dragReference(thumbnail, characterToken || token);
-            if (!characterToken) {
-                const number = button(tile, slot, () => insertToken(token));
-                number.classList.add("studio-ref-number");
-                number.ariaLabel = number.title = tr("insertReference") + " " + token;
-                addButton(tile, tr("addView"), groupId);
-            }
+            dragReference(thumbnail, token);
             const del = button(tile, "×", () => {
                 const list = character ? characterPhotos(characterGroups()) : prefs()[key];
                 const removed = list[i];
@@ -1415,11 +1616,12 @@ export function openStudio(node, options) {
                 }, character ? promptField() : null);
                 updatePhotos(list.filter((_, k) => k !== i), rewrite);
             });
-            del.title = del.ariaLabel = tr("removeRef") + " · " + (characterToken ? ref.filename : slot);
+            del.title = del.ariaLabel = tr("removeRef") + " · " + ref.filename;
         }
         function addButton(parent, title, groupId) {
             const add = button(parent, "", () => {
                 targetGroup = groupId;
+                file.value = "";
                 file.click();
             });
             add.classList.add("studio-ref-add");
@@ -1428,26 +1630,28 @@ export function openStudio(node, options) {
             add.title = title + ". " + hint;
         }
         for (const group of characterGroups(key)) {
-            if (!character && !group.photos[0].ref.characterId) {
-                const {ref, index} = group.photos[0];
-                referenceTile(strip, ref, index, null, group.id);
-                continue;
-            }
+            const legacy = !character && !group.photos[0].ref.characterId;
             const card = element(strip, "div", null, "studio-character-card");
             card.dataset.references = key;
             card.dataset.characterId = group.id;
-            const label = tr("characterSlot") + " " + group.number;
-            const token = "@" + label;
-            const tag = button(card, mockup ? "№" + group.number : label, () => insertToken(token));
+            const label = legacy ? "image " + (firstReference(key) + group.photos[0].index) : groupName(group);
+            const token = legacy ? label : "@" + label;
+            card.dataset.role = group.photos[0].ref.referenceRole || (legacy ? "product" : "character");
+            const head = element(card, "div", null, "studio-ref-head");
+            const tag = button(head, mockup ? "№" + group.number : legacy ? label.split(" ")[1] : String(group.number), () => insertToken(token));
             tag.classList.add("studio-character-tag");
+            if (!mockup) rolePicker(head, group, card.dataset.role);
             tag.title = tag.ariaLabel = mockup ? hint : tr(character ? "placeCharacter" : "insertCharacter") + " · " + label;
             if (character && !mockup) dragReference(card, token);
             dragReference(tag, token);
             const photos = element(card, "div", null, "studio-character-photos");
+            card.style.setProperty("--studio-group-size", group.photos.length);
             for (const {ref, index:photoIndex} of group.photos) referenceTile(photos, ref, photoIndex, token);
             if (!mockup) addButton(photos, tr("addCharacterPhoto") + " · " + label, group.id);
         }
-        addButton(strip, character && !mockup ? tr("addCharacter") : strip.ariaLabel);
+        if (mockup) addButton(strip,strip.ariaLabel);
+        strip.classList.toggle("studio-dense", !mockup && used >= 3);
+        strip.style.setProperty("--studio-photo-count", Math.max(1,used));
     }
     function hasImageLayers(work) {
         return work.blocks?.some(b => b.type === "obj" && b.asset) || false;
@@ -1465,8 +1669,7 @@ export function openStudio(node, options) {
         }
     }
     function promptControls(side, value, update, references, help) {
-        const promptBox = element(side, "label", null, "studio-section");
-        element(promptBox, "strong", tr("text"));
+        const promptBox = element(side, "div", null, "studio-edit-prompt");
         const photos = prefs()[references] || [];
         const field = attachPromptTags(element(promptBox, "div"), tr("text"), photos.length, firstReference(references),
             photos.map(ref => ref.characterNumber).filter(Boolean));
@@ -1474,47 +1677,89 @@ export function openStudio(node, options) {
         if (help) field.dataset.help = help;
         field.value = value;
         field.oninput = () => update(field.value);
-        magicControl(side);
+        field.dataset.placeholder = tr("emptyEdit");
+        magicControl(promptBox);
         if (mode === "edit") {
             switcher(side, "Snapback", prefs().snapback !== false, snapback => change({snapback}), "snapback");
         }
         referenceField(side, promptBox, references);
     }
-    function promptFields(side) {
-        promptControls(side, options.getPrompt(), value => { options.setPrompt(value); checkResult(); }, "promptReferences");
-        formatControl(side, canvasAspect());
+    function inspectorFormat(nav) {
+        const parent = element(nav, "div", null, "studio-format-actions");
+        stylePicker(parent);
+        const editing = mode === "edit";
+        let ratio = editing ? "" : aspectLabel(canvasAspect());
+        const control = button(parent, ratio.replace("x",":") || "…", () => {
+            const box = root.querySelector(".studio-size-pop");
+            if (box) { box.remove(); updateQueueControls(); return; }
+            ratio = editing ? control.textContent.replace(":", "x") : aspectLabel(canvasAspect());
+            const panel = element(root,"div",null,"studio-size-pop");
+            const rect = control.getBoundingClientRect();
+            panel.style.top = Math.max(6, Math.min(innerHeight - 310, rect.bottom + 5)) + "px";
+            panel.style.right = Math.max(6, innerWidth - rect.right) + "px";
+            formatControl(panel,ratio,(value,custom) => {
+                if (editing) {
+                    ratio = value;
+                    return;
+                }
+                editor.resizeLayout(value);
+                editor.flush();
+                change({customFormat:custom ? value : null, ...(custom ? {lastCustomFormat:value} : {})});
+                editor.checkpoint();
+                refreshQuality();
+            });
+            if (editing) {
+                element(panel,"small",tr("sourceFormatHint"));
+                const apply = button(panel,tr("sourceLayers"),handle(async () => {
+                    if (panel.querySelector("[aria-invalid=true]")) return;
+                    await sourceToLayout(ratio);
+                }));
+                apply.disabled = !!job || submitting;
+            }
+        });
+        control.classList.add("studio-format-quick");
+        control.ariaLabel = tr("formatQuick");
+        const reset = button(parent, "", resetMode);
+        reset.classList.add("studio-reset-mode");
+        reset.title = reset.ariaLabel = tr("resetMode");
+        reset.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';
+        reset.disabled = !!job || submitting;
+        if (editing) {
+            control.disabled = true;
+            const image = new Image();
+            image.onload = () => {
+                ratio = aspectLabel(image.naturalWidth+"x"+image.naturalHeight);
+                control.textContent = ratio.replace("x",":");
+                control.disabled = false;
+            };
+            image.onerror = () => { control.textContent = "—"; };
+            if (source()) image.src = view(source());
+        }
     }
     function formatControl(side, ratio, applyAspect) {
         const format = element(side, "section", null, "studio-section studio-format");
+        const presets = ["1x1", "16x9", "9x16", "2x3", "3x2"];
+        let custom = !presets.includes(ratio);
         function draw() {
             format.replaceChildren();
             element(format, "strong", tr("format"));
             const grid = element(format, "div", null, "studio-format-grid");
             grid.setAttribute("role", "group");
             grid.ariaLabel = tr("format");
-            const presets = ["1x1", "16x9", "9x16", "2x3", "3x2"];
-            const custom = !presets.includes(ratio) || prefs().customFormat === ratio;
             const selectFormat = (value, isCustom) => {
                 ratio = value;
-                if (applyAspect) applyAspect(value);
-                change({...(applyAspect ? {} : {aspect:value}), customFormat:isCustom ? value : null,
-                    ...(isCustom ? {lastCustomFormat:value} : {})});
-                refreshQuality();
+                custom = isCustom;
+                applyAspect(value,isCustom);
                 header.querySelector(".studio-run").disabled = !!job?.stopping;
-                const paper = workspace.querySelector(".studio-blank");
-                if (paper) {
-                    const [w,h] = value.split("x").map(Number);
-                    paper.style.setProperty("--paper-ratio", w/h);
-                    paper.querySelector("small").textContent = w+" : "+h;
-                }
             };
             for (const value of [...presets, "custom"]) {
                 const isCustom = value === "custom";
                 const active = isCustom ? custom : !custom && ratio === value;
                 const tile = button(grid, "", () => {
-                    selectFormat(isCustom ? prefs().lastCustomFormat || ratio : value, isCustom);
+                    if (isCustom) custom = true;
+                    else selectFormat(value, false);
                     draw();
-                    if (isCustom) workspace.querySelector(".studio-ratio-fields input")?.focus();
+                    if (isCustom) format.querySelector(".studio-ratio-fields input")?.focus();
                 });
                 tile.dataset.ratio = value;
                 tile.setAttribute("aria-pressed", String(active));
@@ -1585,32 +1830,40 @@ export function openStudio(node, options) {
         return slider;
     }
     function clearDropHint() {
-        workspace.querySelectorAll("[data-layer-drop]").forEach(el => delete el.dataset.layerDrop);
+        root.querySelectorAll("[data-layer-drop]").forEach(el => delete el.dataset.layerDrop);
     }
-    workspace.ondragover = e => {
+    const dropZone = e => workspace.contains(e.target);
+    root.ondragover = e => {
+        if (!dropZone(e)) return clearDropHint();
         e.preventDefault();
-        if (mode !== "designer") return;
         const board = e.target.closest(".ts-ideoe-artboard");
         const types = e.dataTransfer.types;
         const character = types.includes(characterMime);
         const external = types.includes(mime) || types.includes("Files");
-        const refs = external && e.target.closest('[data-references="characterReferences"]');
+        const open = external && e.target.closest('[data-drop-action="source"],[data-drop-action="layer"],[data-drop-action="recognize"]');
+        if (open) {
+            clearDropHint();
+            open.dataset.layerDrop = "";
+            return;
+        }
+        const refs = external && e.target.closest(".studio-character-card,[data-references]");
         const target = refs || (character || external) && board;
         if (!target) return clearDropHint();
         if (character) e.dataTransfer.dropEffect = "copy";
         if (target.dataset.layerDrop) return;
         clearDropHint();
         if (refs) {
-            const key = design().layout_id === "ad_mockup" ? "dropArtwork"
-                : refs.dataset.characterId ? "addCharacterPhoto" : "addCharacter";
+            const key = mode === "designer" && design().layout_id === "ad_mockup" ? "dropArtwork"
+                : refs.dataset.characterId ? "addView" : "addReference";
             refs.dataset.layerDrop = tr(key);
         } else board.dataset.layerDrop = tr(character ? "dropPortrait" : "dropLayer");
     };
-    workspace.addEventListener("dragleave", e => {
+    root.addEventListener("dragleave", e => {
         if (!e.relatedTarget || !workspace.contains(e.relatedTarget)) clearDropHint();
     });
-    workspace.addEventListener("dragend", clearDropHint);
-    workspace.addEventListener("drop", handle(async (e) => {
+    root.addEventListener("dragend", clearDropHint);
+    root.addEventListener("drop", handle(async (e) => {
+        if (!dropZone(e)) return;
         clearDropHint();
         if (mode === "designer" && editor && e.dataTransfer.types.includes(characterMime)
                 && e.target.closest(".ts-ideoe-artboard")) {
@@ -1621,12 +1874,18 @@ export function openStudio(node, options) {
             if (group) editor.placeCharacter(group.layoutBlock, e.clientX, e.clientY, (id, layout) => {
                 group.layoutBlock = id;
                 change({characterReferences:characterPhotos(groups)}, layout);
-            });
+            }, group.photos[0].ref.referenceRole === "product");
             return;
         }
         if (e.dataTransfer.types.includes(promptTagMime) || e.dataTransfer.types.includes(promptReferenceMime)) return;
         e.preventDefault();
         e.stopPropagation();
+        if (e.target.closest('[data-drop-action="source"]')) {
+            const files = await droppedFiles(e.dataTransfer);
+            if (files.length !== 1 || !files[0].type.startsWith("image/")) throw Error(tr("invalid"));
+            activateSource(await upload(files[0]));
+            return;
+        }
         if (e.target.closest('[data-drop-action="recognize"]')) {
             if (job || submitting) throw Error(tr("recognizeBusy"));
             const files = await droppedFiles(e.dataTransfer);
@@ -1636,13 +1895,14 @@ export function openStudio(node, options) {
             return;
         }
         const dropEditor = editor, dropX = e.clientX, dropY = e.clientY;
-        const refsTarget = e.target.closest("[data-references]");
+        const layerTarget = e.target.closest('[data-drop-action="layer"]');
+        const refsTarget = layerTarget ? null : e.target.closest("[data-references]");
         const dropMode = mode;
         const sourceTarget = e.target.closest('[data-drop-action="edit-source"]');
         sourceTarget?.classList.remove("studio-drop-active");
         if (mode === "edit" && !refsTarget && !sourceTarget) return;
-        const key = refsTarget?.dataset.references || (mode === "prompt" ? "promptReferences" : mode === "edit" ? "references" : "");
-        if (mode === "designer" && !key && !e.target.closest(".ts-ideoe-artboard")) {
+        const key = refsTarget?.dataset.references || (mode === "edit" ? "references" : "");
+        if (mode === "designer" && !key && !layerTarget && !e.target.closest(".ts-ideoe-artboard")) {
             showNotice(tr("dropTargetHint"));
             return;
         }
@@ -1676,21 +1936,22 @@ export function openStudio(node, options) {
         if (!imported.length || !root.isConnected || mode !== dropMode || (mode === "designer" && dropEditor !== editor))
             return;
         checkDrop(imported.length);
-        if (mode === "prompt" || refsTarget) {
-            appendReferences(key, imported, refsTarget?.dataset.characterId, false);
+        if (refsTarget) {
+            appendReferences(key, imported, refsTarget?.dataset.characterId, refsTarget.dataset.action === "add-reference",mode === "edit" ? "product" : "character");
             refreshReferences(key);
             return;
         }
         if (mode === "designer") {
-            editor?.placeImages(imported,sizes,dropX,dropY);
+            editor?.placeImages(imported,sizes,layerTarget ? undefined : dropX,layerTarget ? undefined : dropY);
             return;
         }
-        disposeEditor();
         if (mode === "edit") {
-            change({ source: imported[0], strokes: [], references: [...(prefs().references || []), ...imported.slice(1)] });
+            if (!activateSource(imported[0])) return;
+            if (imported.length > 1) {
+                appendReferences("references",imported.slice(1),null,false,"product");
+                refreshReferences("references");
+            }
         }
-        result = false;
-        render();
     }), true);
     assets.hidden = true;
     render();

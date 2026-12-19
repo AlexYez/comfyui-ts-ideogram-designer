@@ -7,6 +7,29 @@ _NO_COPY = re.compile(r"\b(?:no|without)\s+(?:any\s+)?(?:text|lettering|typograp
 _COPY_REQUEST = re.compile(r"\b(?:text|lettering|headline|caption|slogan|typography|sign reads|текст\w*|надпис\w*|заголов\w*)\b", re.I)
 
 
+def catalog_scene(blocks, settings):
+    """Match only active library cutouts, never a replaced sample or a placed photograph."""
+    samples = settings.get("proofObjects") or {}
+    for block in blocks:
+        if block.get("type") != "obj" or block.get("asset") or block.get("role") == "mockup_art":
+            continue
+        sample = samples.get(block.get("id"))
+        if (isinstance(sample, dict) and sample.get("kind") == "object"
+                and block.get("desc") and sample.get("description") == block["desc"]):
+            return True
+    return False
+
+
+def integrate_catalog_scene(layout):
+    """Applied after enhancement, before either caption or instruction conditioning."""
+    direction = (
+        "One continuous scene. Integrate the foreground objects directly into the shared setting "
+        "with consistent lighting. The same background remains visible around their silhouettes "
+        "and through openings, without separate backdrops, tiles or rectangular frames."
+    )
+    layout["high_level_description"] = (layout.get("high_level_description", "") + " " + direction).strip()
+
+
 def prepare_scene(layout, design):
     """Keep global constraints when a catalog subject has been replaced."""
     comp = layout.get("compositional_deconstruction", {})

@@ -39,7 +39,7 @@ from comfy_extras.nodes_ideogram4 import (
 )
 from comfy_extras.nodes_mask import ImageCompositeMasked
 from ._quality import sampling_profile
-from ._layout_prompt import protect_caption, LAYOUT_SYSTEM, refine_layout
+from ._layout_prompt import catalog_scene, integrate_catalog_scene, protect_caption, LAYOUT_SYSTEM, refine_layout
 
 from ._ideogram_helpers import character_groups, frac_to_bbox
 
@@ -426,6 +426,7 @@ def portrait_labels(clip, groups, refs, offset):
 
 def enhance_layout_layers(clip, layout, seed, mockup, groups=(), refs=(), offset=0):
     portraits = {}
+    groups = [g for g in groups if not g.get("product")]
     if not mockup and len(groups) > 1:
         for group in groups:
             image = refs[group["slots"][0] - 1 + offset]
@@ -486,13 +487,13 @@ def reference_layout_instruction(layout, settings, blocks, photo_count, has_guid
     character_labels = {}
     for group in groups:
         images = " and ".join(f"image {slot + offset}" for slot in group["slots"])
-        subject = labels.get(group["number"], "person")
+        subject = "product" if group["product"] else labels.get(group["number"], "person")
         character_labels[str(group["number"])] = images if print_group else f"the {subject} from {images}"
 
     def character_reference(match):
         return character_labels.get(match[1], match[0])
 
-    brief = re.sub(r"@(?:character|персонаж) (\d+)\b", character_reference, brief, flags=re.IGNORECASE)
+    brief = re.sub(r"@(?:character|персонаж|product|предмет) (\d+)\b", character_reference, brief, flags=re.IGNORECASE)
     if has_guide:
         changes.append({"type": "layout_reference", "desc": "Use image 1 as the spatial guide for the new composition."})
     if composition.get("background"):
@@ -506,6 +507,18 @@ def reference_layout_instruction(layout, settings, blocks, photo_count, has_guid
             bound_elements.add(id(by_block.get(artwork.get("id"))))
             changes.append({"type": "object_add", "desc": f"Fit the entire picture from {subject} onto the advertising surface {layout_position(box)}, edge to edge, as a flat print or screen image."})
             preserved.append({"type": "object_preservation", "desc": f"Keep the original composition, product shape, colors, logos and all lettering of {subject} intact."})
+            continue
+        if group["product"]:
+            element = by_block.get(group["layoutBlock"])
+            line = f"Use {subject} exactly once"
+            if element:
+                bound_elements.add(id(element))
+                line += " " + layout_position(element["bbox"])
+                if element["desc"] != "The supplied product.":
+                    line += ". " + element["desc"]
+            changes.append({"type": "object_add", "desc": line})
+            preserved.append({"type":"object_preservation",
+                              "desc": f"Preserve the distinctive shape, color, materials and markings of {subject}."})
             continue
         line = f"Place {subject}"
         preserved.append({"type": "character_reference:character_same",
@@ -569,8 +582,12 @@ def reference_layout_instruction(layout, settings, blocks, photo_count, has_guid
     if print_group:
         summary = f"Photograph a realistic advertising mockup displaying {character_labels[str(print_group['number'])]} exactly once. Change only the surroundings."
     elif groups:
-        count = "exactly one person" if len(groups) == 1 else f"exactly {len(groups)} distinct people, each appearing once"
-        summary = f"Create a new composition with {count}, using the assigned portraits for facial identity only."
+        people = sum(not g["product"] for g in groups)
+        count = "exactly one person" if people == 1 else f"exactly {people} distinct people, each appearing once"
+        summary = (f"Create a new composition with {count}, using the assigned portraits for facial identity only."
+                   if people else "Create a new composition using the supplied product references.")
+        if people and people < len(groups):
+            summary += " Match the assigned products to their own reference photos."
     else:
         summary = "Create a new composition using image 1 as the spatial guide."
     text_boxes = [e["bbox"] for e in elements if e.get("type") == "text" and e.get("bbox")]
@@ -606,6 +623,7 @@ def layout_position(box):
 
 def resolve_photo_groups(prompt, photos, first_slot, labels=None):
     """Resolve grouped views against the actual order passed to both encoders."""
+    products = {str(p.get("characterNumber")) for p in photos if p.get("referenceRole") == "product"}
     groups = {}
     for slot, photo in enumerate(photos, first_slot):
         if photo.get("characterId") and photo.get("characterNumber"):
@@ -613,17 +631,23 @@ def resolve_photo_groups(prompt, photos, first_slot, labels=None):
     if not groups:
         return prompt
     names = {
-        number: "the " + (labels or {}).get(int(number), "person") + " from " + " and ".join(images)
+        number: "the " + ("product" if number in products else (labels or {}).get(int(number), "person")) + " from " + " and ".join(images)
         for number, images in groups.items()
     }
-    resolved = re.sub(r"@(?:character|персонаж) (\d+)\b", lambda m: names.get(m[1], m[0]), prompt, flags=re.I)
+    resolved = re.sub(r"@(?:character|персонаж|product|предмет) (\d+)\b", lambda m: names.get(m[1], m[0]), prompt, flags=re.I)
     notes = [
-        ", ".join(images) + " show different views of the same person. Use them together for a single identity."
-        for images in groups.values() if len(images) > 1
+        ", ".join(images) + (" show different views of the same product." if number in products
+                             else " show different views of the same person. Use them together for a single identity.")
+        for number, images in groups.items() if len(images) > 1
     ]
     if len(groups) > 1:
-        notes.insert(0, "Show each referenced person once in a single composition.")
+        notes.insert(0, "Show each referenced subject once in a single composition.")
         notes.extend(name.capitalize() + "." for name in names.values() if name not in resolved)
+    for number, name in names.items():
+        if number in products:
+            notes.append(f"Preserve the exact shape, color and details of {name}.")
+        elif len(groups) == 1 and any(p.get("referenceRole") == "character" for p in photos):
+            notes.append(f"Use {name} for identity. Follow the requested clothing, pose and lighting.")
     if notes and resolved.lstrip().startswith("{"):
         try:
             caption = json.loads(resolved)
@@ -714,12 +738,19 @@ def render(
             from ._studio_artwork import compose_plan
             typeset = compose_plan(blocks, width, height)
         samples = settings.get("proofObjects") or {}
+        catalog = not artwork and catalog_scene(blocks, settings)
+        backdrop = None
+        preset = settings.get("proofBackdrop")
+        if catalog and isinstance(preset, dict) and preset.get("description"):
+            background = json.loads(prompt or "{}").get("compositional_deconstruction", {}).get("background")
+            if background == preset["description"]:
+                backdrop = preset.get("name")
         use_proof = settings.get("visualGuide") and not artwork
         if (placed or (use_proof and (photos or samples))) and count < MAX_REFERENCE_IMAGES:
             from ._studio_artwork import composition_guide
             guide = composition_guide(blocks, photos if not artwork else [], width, height,
                                       settings.get("proofBackground") if use_proof else None,
-                                      not typeset and use_proof, samples if use_proof else {})
+                                      not typeset and use_proof, samples if use_proof else {}, backdrop=backdrop)
             has_proof = guide is not None
         if guide is not None:
             refs = [guide]
@@ -734,12 +765,16 @@ def render(
         layout = json.loads(prompt or "{}")
         settings = {**settings, "characterReferences": photos}
         groups = character_groups(settings, blocks) if refs and not artwork else []
+        portraits = [g for g in groups if not g["product"]]
         if enhance:
             labels = enhance_layout_layers(clip, layout, seed, bool(artwork and photos),
                                            groups, refs, int(guide is not None))
             prompt = json.dumps(layout, ensure_ascii=False, separators=(",", ":"))
         else:
-            labels = portrait_labels(clip, groups, refs, int(guide is not None)) if groups else {}
+            labels = portrait_labels(clip, portraits, refs, int(guide is not None)) if portraits else {}
+        if catalog:
+            integrate_catalog_scene(layout)
+            prompt = json.dumps(layout, ensure_ascii=False, separators=(",", ":"))
         if typeset:
             from ._studio_artwork import reserve_space
             reserve = reserve_space(layout,typeset,width,height)
@@ -752,7 +787,7 @@ def render(
             instruction["content_change_instructions"][0]["desc"] = (
                 "Use image 1 for positions and proportions only. Replace the flat background with the described scene. "
                 + ("Use the remaining references for facial identity. Follow the requested clothing, poses and lighting."
-                   if photos else "Preserve the visible product shape and proportions. Render each subject only once.")
+                   if portraits and len(portraits) == len(groups) else "Preserve the visible product shape and proportions. Render each subject only once.")
             )
         if placed:
             instruction["content_change_instructions"][0]["desc"] = (
@@ -761,9 +796,15 @@ def render(
                 + ("Blend the cutouts and characters into the same setting with consistent lighting. "
                    "Continue the background smoothly behind the subjects without seams or rectangular borders. "
                    if any(b.get("asset") and b.get("removeBackground") for b in blocks) else "")
-                + ("Use the other photos for facial identity only." if photos and not artwork else "")
+                + ("Use the other photos for facial identity only." if portraits and len(portraits) == len(groups) else "")
             )
-        anchored = has_proof and not artwork and any(group.get("layoutBlock") for group in groups)
+        anchored = has_proof and not artwork and any(group.get("layoutBlock") for group in portraits)
+        if backdrop and has_proof:
+            instruction["content_change_instructions"][0]["desc"] = (
+                "Use image 1 for the continuous background, positions and proportions. "
+                "Keep each subject once and blend its edges naturally into this scene. "
+                + ("Respect the requested clothing, poses and lighting." if portraits else "")
+            ).strip()
         if anchored:
             # The guide already defines the crop. Reserving a full-width
             # text band can push faces down even when the title is central.
@@ -786,7 +827,7 @@ def render(
         conditioning_text = prompt
     elif mode in ("prompt", "edit"):
         groups = character_groups({"characterReferences": photos, "separateCharacters": True}, [])
-        groups = [group for group in groups if photos[group["slots"][0] - 1].get("characterId")]
+        groups = [group for group in groups if not group["product"] and photos[group["slots"][0] - 1].get("characterId")]
         offset = int(mode == "edit")
         labels = (enhance_layout_layers(clip, {}, seed, False, groups, refs, offset)
                   if len(groups) > 1 else {})
@@ -874,7 +915,7 @@ def render(
         # Type rendered by the model would warp along with the portrait.
         if anchored and (reserve or not any(b.get("type") == "text" for b in blocks)):
             from ._portrait_framing import align_portraits
-            image, adjustments = align_portraits(image, guide, blocks, groups)
+            image, adjustments = align_portraits(image, guide, blocks, portraits)
             if adjustments:
                 parameters["portrait_framing"] = adjustments
     if reserve:

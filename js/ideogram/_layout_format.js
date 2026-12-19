@@ -30,7 +30,16 @@ function fit(block, r, scale) {
 function arrange(work, frame, aspect) {
     const ratio = aspectToRatio(aspect);
     const scale = ratio / aspectToRatio(frame.aspect);
-    const slots = work.blocks.map((block, i) => fit(block, frame.rects[i], scale));
+    const manual = !Object.hasOwn(LAYOUT_BRIEFS, frame.layout);
+    const slots = work.blocks.map((block, i) => {
+        const rect = frame.rects[i];
+        if (!manual || scale === 1 || block.type !== "obj") return fit(block, rect, scale);
+        // Keep a placed photo proportional to the short edge across rotations.
+        const original = aspectToRatio(frame.aspect);
+        const factor = Math.min(1, ratio) / Math.min(1, original);
+        const zoom = Math.min(factor, scale / rect.w, 1 / rect.h);
+        return box(rect.x + rect.w/2, rect.y + rect.h/2, rect.w * zoom / scale, rect.h * zoom);
+    });
     if (scale === 1 || !frame.original) return slots;
     const roles = new Map(work.blocks.map((b, i) => [b.role, i]));
     const has = (...keys) => keys.every(key => roles.has(key));
@@ -100,14 +109,14 @@ function videoDescription(work, aspect) {
 
 export function changeLayoutAspect(work, aspect) {
     if (aspect === work.aspect_ratio) return;
-    if (work.blocks.length && Object.hasOwn(LAYOUT_BRIEFS, work.layout_id)) {
+    if (work.blocks.length) {
         // A manual move or layer change establishes a new baseline. Repeated
         // format switches, including after reloading the workflow, never compound.
         if (!matches(work, work.formatFrame)) {
             work.formatFrame = {
                 aspect:work.aspect_ratio, layout:work.layout_id,
                 ids:work.blocks.map(b => b.id), rects:work.blocks.map(b => ({...b.rect})),
-                original:!work.formatFrame && (!!work.catalogArtwork || originalSlots(work)),
+                original:!work.formatFrame && Object.hasOwn(LAYOUT_BRIEFS, work.layout_id) && (!!work.catalogArtwork || originalSlots(work)),
             };
         }
         const rects = arrange(work, work.formatFrame, aspect);

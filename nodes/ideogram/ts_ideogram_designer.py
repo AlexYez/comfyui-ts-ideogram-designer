@@ -47,7 +47,7 @@ def prepare_designer_layout(design, settings):
     template = str(design.get("hld_brief_v") or "").strip()
     custom_brief = brief if brief and brief not in (template, design.get("hld_template_prompt")) and not design.get("hld_stale") else ""
     blocks = design.get("blocks", [])
-    bound_ids = {group["layoutBlock"] for group in character_groups(settings, blocks) if group["layoutBlock"]}
+    bound_ids = {group["layoutBlock"]: group for group in character_groups(settings, blocks) if group["layoutBlock"]}
     if not bound_ids:
         return design
 
@@ -62,7 +62,8 @@ def prepare_designer_layout(design, settings):
                 if not desc or desc in (template, block.get("template_desc")):
                     block = {**block, "desc": "The supplied advertising artwork."}
             elif not desc:
-                block = {**block, "desc": "The person from the assigned portrait reference."}
+                product = bound_ids[block["id"]]["product"]
+                block = {**block, "desc": "The supplied product." if product else "The person from the assigned portrait reference."}
         layout["blocks"].append(block)
     if template and not design.get("separate_scene") and not design.get("background_explicit"):
         background = str(design.get("background") or "").strip()
@@ -157,6 +158,17 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
 
         design = json.loads(design_json or "{}")
         settings = studio_settings(design, mode)
+        workspace = mode
+        # The unified canvas uses the native prompt pipeline until the user
+        # creates a composition. Keep the workflow and result channel stable.
+        if (mode == "designer" and settings.get("unified") and not settings.get("action")
+                and not design.get("blocks") and not design.get("background")
+                and not design.get("background_palette") and not design.get("layout_id")
+                and not design.get("style", {}).get("preset_id")):
+            mode = "prompt"
+            auto_prompt = design.get("high_level_description") or ""
+            settings = {**settings, "promptReferences": settings.get("characterReferences", []),
+                        "aspect": design.get("aspect_ratio", "1x1"), "workingMP": design.get("megapixels", 1.048576)}
         canvas = dict(design)
         if mode != "designer":
             canvas["aspect_ratio"] = settings.get("aspect", design.get("aspect_ratio"))
@@ -252,6 +264,12 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
                 # Match the raw text conditioning of the gallery workflow.
                 conditioning_text = apply_style(text, style, mode) if not settings.get("promptReferences") else None
         if model is None and fast_model is None and canvas_clip is None and vae is None and mode != "edit":
+            if mode == "designer":
+                from ._layout_prompt import catalog_scene, integrate_catalog_scene
+                if catalog_scene(blocks, settings) and not any(b.get("role") == "mockup_art" for b in blocks):
+                    parsed = json.loads(caption or "{}")
+                    integrate_catalog_scene(parsed)
+                    caption = json.dumps(parsed, ensure_ascii=False, separators=(",", ":"))
             return IO.NodeOutput(caption, width, height, None, ui=graph_ui)
         quality, _, port = sampling_profile(settings)
         selected_model = fast_model if port == "fast_model" else model
@@ -287,7 +305,7 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
                 "images": [saved],
                 "text": [caption],
                 "caption": [effective_prompt],
-                "mode": [mode],
+                "mode": [workspace],
                 "result_signature": [settings.get("resultSignature", "")],
                 "template_revision": [design.get("templateRevision", "")],
             },

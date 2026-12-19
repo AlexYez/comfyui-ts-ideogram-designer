@@ -1,3 +1,5 @@
+import {motionGroups, motionObjects} from "./_motion_objects.js";
+
 export const objectGroups = [
     {id: "portraits", ru: "Портреты", en: "Portraits", layouts: ["youtube_thumbnail", "book_cover", "music_cover", "art_hero"]},
     {id: "reactions", ru: "Эмоции и жесты", en: "Reactions and gestures", layouts: ["youtube_thumbnail", "social_post", "web_banner"]},
@@ -11,6 +13,7 @@ export const objectGroups = [
     {id: "scenes", ru: "Природа и архитектура", en: "Landscapes and architecture", layouts: ["book_cover", "cultural_poster", "art_composition", "surreal_scene", "music_cover"]},
     {id: "marks", ru: "Логотипы и маскоты", en: "Logos and mascots", layouts: ["logo", "logo_emblem", "logo_mascot", "merch_print", "neon_sign"]},
     {id: "graphics", ru: "Акценты и символы", en: "Accents and symbols", layouts: ["youtube_thumbnail", "social_post", "web_banner", "cultural_poster", "ad_poster", "product_card"]},
+    ...motionGroups,
 ];
 
 export const objectPresets = [
@@ -111,4 +114,5 @@ export const objectPresets = [
     {id: "key", category: "graphics", name_ru: "Ключ", name_en: "Key", desc_snippet: "A single ornate antique brass key with a trefoil bow and a long toothed shaft, angled diagonally."},
     {id: "hourglass", category: "graphics", name_ru: "Песочные часы", name_en: "Hourglass", desc_snippet: "An hourglass in a slender brass frame, fine amber sand pouring in a continuous stream between two clear glass bulbs."},
     {id: "clapper", category: "graphics", name_ru: "Кинохлопушка", name_en: "Film slate", desc_snippet: "A matte black blank film slate with a raised hinged arm painted in alternating diagonal black and white stripes."},
+    ...motionObjects,
 ];

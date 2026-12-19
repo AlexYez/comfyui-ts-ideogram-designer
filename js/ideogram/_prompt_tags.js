@@ -19,7 +19,7 @@ export function attachPromptTags(field, label, referenceCount, firstReference = 
         render(value);
         if (focused && position) field.setSelectionRange(...position);
     };
-    const referenceMatches = value => [...value.matchAll(/\bimage ([1-5])\b|@(?:Character|Персонаж) (\d+)\b/giu)]
+    const referenceMatches = value => [...value.matchAll(/\bimage ([1-5])\b|@(?:Character|Персонаж|Product|Предмет) (\d+)\b/giu)]
         .filter(match => match[1] ? hasReference(Number(match[1])) : characterNumbers.has(Number(match[2])));
 
     function render(value) {
@@ -95,7 +95,7 @@ export function attachPromptTags(field, label, referenceCount, firstReference = 
     });
     const word = /[\p{L}\p{N}_]/u;
     function insert(value, token, start, end) {
-        const before = word.test(value[start - 1] || "") ? " " : "";
+        const before = /[\p{L}\p{N}_.,;:!?»)]/u.test(value[start - 1] || "") ? " " : "";
         const after = word.test(value[end] || "") ? " " : "";
         render(value.slice(0, start) + before + token + after + value.slice(end));
         focusAt(start + before.length + token.length + after.length);

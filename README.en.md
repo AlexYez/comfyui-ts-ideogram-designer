@@ -18,7 +18,7 @@ A fullscreen Ideogram 4.6 studio inside ComfyUI. Generate an image from a prompt
    ```
 2. Use ComfyUI **0.48.0 or later** with built-in Ideogram 4.6 support and Python **3.10 or later**. The node uses NumPy, Pillow, SciPy and PyTorch. If a library is missing at startup, run `python -m pip install -r requirements.txt` from the package folder with the Python interpreter used by your ComfyUI installation.
 3. Restart ComfyUI, refresh the page and open the [example workflow](example_workflows/Ideogram%204.6%20Studio.json). Select your installed model files in the loaders using the table below.
-4. Click **Open Interface** on the **TS Ideogram Designer** node. For your first image, switch to **Generate**, enter a prompt, select **Standard** and click **Run** at the top right.
+4. Click **Open Interface**. With the canvas empty, enter a **Prompt**, select **Standard** and click **Run**.
 
 To update a Git installation, run `git pull --ff-only` in the package folder and restart ComfyUI.
 
@@ -35,13 +35,22 @@ The example workflow has the connections in place. Filenames and subfolders may 
 | `vae` | FLUX.2 VAE from the Ideogram workflow | `vae` |
 | `image` | Optional source from the graph. Use the editor's graph import control to load it | — |
 
-Install [Artius Browser](https://github.com/AlexYez/comfyui-artius-browser) separately to browse assets in the left panel. Drag its right edge to resize it. You can also load reference images directly from disk.
+Install [Artius Browser](https://github.com/AlexYez/comfyui-artius-browser) separately to browse assets in the left panel. Use the arrow on the left edge of the screen to toggle the left panel. Drag the panel’s right edge to resize it. You can also load reference images directly from disk.
 
-## Generate from text
+## One canvas for every task
 
 Enter a prompt and choose an aspect ratio using the format icons. Choose square, 16:9, 9:16, 2:3, 3:2 or **Custom**. Drop one or more references from disk or Artius into the prompt area. Click any thumbnail to crop that reference.
 
-In **Generate** and **Edit**, use the large **+** for separate references. For another view of the same person, click the small **+** on their photo or drop an image onto the thumbnail. Its prompt link becomes a shared tag such as **@Character 1**. Drag any photo from the card into the prompt to insert that tag. Click the number on a standalone image to reference it individually. In Edit, the source occupies **image 1**, leaving four slots for additional photos.
+Leave the canvas empty for text generation. Add layers or choose a template to control composition.
+
+| Goal | Where to put the photo |
+| --- | --- |
+| Keep the person’s identity while changing their pose or outfit | **Add reference** → **Character** |
+| Keep an item’s shape and colour | **Add reference** → **Product** |
+| Place the image itself | Drop it onto the canvas or click **Add Image** |
+| Edit a whole photo or a masked region | **Edit Image** |
+
+Choose the role on the card. Changing the role updates prompt tags automatically. Add alternate views using the **+** inside a card. Drag the card onto the canvas to position it or into Prompt to reference it. Try “@Character 1 holds @Product 2 by the handle.”
 
 In Designer, **Prompt Enhance** translates descriptions and refines object details in one request to `canvas_clip`. The layout supplies exact lettering, positions and dimensions. Generate and Edit use `magic_clip`.
 
@@ -57,7 +66,7 @@ Choose up to three cards and click **Apply**. The first style is primary and the
 
 ### Generation quality
 
-Select a profile beside Run. Each tab saves its own selection in the workflow.
+The quality selected next to Run is saved in the workflow.
 
 | Profile | Steps | Acceleration |
 |---|---:|---|
@@ -84,20 +93,22 @@ Open **Templates** on the right. The library has 207 layouts in 20 sections. Eac
 
 In **Advertising mockups**, choose a billboard, bus shelter, subway car, shop window or smartphone. Add a poster or product photo below Prompt. The first reference replaces the sample. To use a different reference, select it in the artwork block. The model redraws the image, so check fine print, logos and packaging details before publishing.
 
-Choose a format or **Custom** in Layout settings. Designer adjusts layer positions and sizes to the new canvas. For example, a wide product card places the product on the left and its name and price on the right. If you move a layer manually, the next format change uses the updated composition as its starting point.
+Click the aspect ratio in the right inspector and choose a format or **Custom**. Designer adjusts layer positions and sizes to the new canvas. For example, a wide product card places the product on the left and its name and price on the right. If you move a layer manually, the next format change uses the updated composition as its starting point.
 
 ![Template library with search, filters and section cover cards](docs/images/en/library.webp)
 
+- Choose **Background → Backgrounds** to browse 100 backgrounds in 10 categories. Search in English or Russian. Each card supplies a description for Ideogram. The preview stretches to fill the canvas. Ideogram redraws the background from the description, so details may vary. Choose **Custom** to enter a description and pick up to five colors.
+- Click **+ Text** or **+ Object**. The settings open directly below the layer. Click the row again to collapse them. Use the overlapping squares on the row to duplicate a layer.
 - Select a card to load its composition, text and style. In **Layout**, add, move or remove text and object layers. Changing the aspect ratio keeps the composition on the canvas.
-- Select an **Object** layer and open **Object library** in the inspector. Browse 97 cards across 12 categories or select **For this template** to narrow the results. Search in English or Russian. Choosing a card replaces the layer description and preserves its position and size. Edit the description to fit your scene. For a specific person, assign their reference photos to the layer.
-- Select a text layer and click **Lettering** beneath its text to browse 122 Cyrillic specimens in ten categories. **With backplates** contains eight lettering and color combinations for titles over photos and video thumbnails. Selecting a card applies both the ink and the plate color. You can edit either in the inspector. Choosing a card applies its letterform description to that layer and shows the specimen below the lettering button. Refine the prompt under **Typography and effects**. Below the lettering control, choose one of 12 text colors, open the color picker, or enter a hex value.
+- Select an **Object** layer and open **Object library** in the inspector. Browse 197 objects with transparent previews in 22 categories or select **For this template** to narrow the results. Search in English or Russian. Choosing a card replaces the layer description and preserves its position and size. Edit the description to fit your scene. For a specific person, assign their reference photos to the layer.
+- Select a text layer and click **Lettering library** beneath its text to browse 122 Cyrillic specimens in ten categories. **With backplates** contains eight lettering and color combinations for titles over photos and video thumbnails. Selecting a card applies both the ink and the plate color. You can edit either in the inspector. Choosing a card applies its letterform description to that layer and shows the specimen below the lettering button. Select **Custom** to edit the description, weight, case, outline and backplate. Choosing a preset hides the manual controls. Below the lettering control, choose one of 12 text colors, open the color picker, or enter a hex value.
 - Add one character card per person below the prompt. Select several photos of that person when creating the card or add more with its **+** button. You can drop photos from Artius Browser and crop each independently. The limit is five photos across all cards, for example three for one person and two for another.
-- Click a card name or drag any of its photos into the prompt to insert one tag, such as **@Character 2**, for all photos of that person. Drag the tag within the prompt to move it.
+- Click a card number or drag any of its photos into the prompt to insert one tag, such as **@Character 2**, for all photos of that person. Drag the tag within the prompt to move it.
 - **Image.** Drop a file from your computer or Artius Browser directly onto the canvas. Optionally enable **Remove background** in that layer’s inspector. The source file stays intact. The description can be left blank. Ideogram uses the layer as visual guidance and may redraw details.
 - **Character.** Add a portrait below Prompt and drag the character card onto the canvas. Dragging it again moves the same object. The portrait supplies identity while the object description sets clothing, pose and action.
 - All placed images share one of the model’s five slots, leaving four for character photos. Without image layers, all five slots are available.
 - To place someone in a specific area, select an **Object** layer and use the thumbnail picker to assign a character. Their first photo appears inside the object. Unassigned characters are arranged from left to right. Describe outfit and pose in the object, and the scene, background and lighting in the shared prompt. With five portraits, all slots are used and the sampler omits the optional image guide built from canvas layers.
-- To work from an image, load an underlay and click **Recognize Layout**. Recognition replaces the current layout with editable layers and sets the canvas to the source aspect ratio. Toggle the underlay off to inspect the layers on their own.
+- To work from an image, drop the image onto **Recognize Layout**. Recognition replaces the current layout with editable layers and sets the canvas to the source aspect ratio. Toggle the underlay off to inspect the layers on their own.
 - Click **Run** to render. Switch back to **Layout** to keep editing. Selecting another template replaces the current composition.
 
 ![Lettering library with generated Cyrillic type specimens](docs/images/en/lettering.webp)
@@ -118,7 +129,7 @@ The 11 bundled Cyrillic font families come from Google Fonts. Each family includ
 
 ## Edit with a mask
 
-Drop a source image from Artius Browser or File Explorer onto the canvas, or click “Choose image” on the empty canvas. Describe the change in the Prompt field. To edit one area, paint over it with the Mask tool. Use the eraser to trim the selection. A circle previews the tool size as you adjust it. Leave the mask empty to edit the whole image.
+Click **Edit Image** or drop a file on that button. For a generated image, click **Edit result**. Describe the change in Prompt. Paint over the entire object including its edges and protruding parts. An empty mask edits the whole image. **Remove source** returns to the previous layout. **Source to layout** starts a new layout with the photo as a layer.
 
 ![Edit tab showing a mask over the mug](docs/images/en/edit.webp)
 
@@ -128,13 +139,13 @@ For masked edits, the model receives a crop with extra context. The generation r
 
 ## Resolution, queue and output
 
-- A run accepts up to five reference images. **Generate** offers five slots. In **Edit**, the source occupies one and leaves four. In **Designer**, character cards share five slots. The **+** buttons disappear when the strip is full.
+- There are five image slots. The source and composition guide each use one slot when present.
 - Drag the left edge of the controls panel to adjust its width. In a narrow window the panel sits below the canvas. Drag its top edge to adjust its height. The studio remembers both sizes across modes. You can also focus the divider with Tab and move it with the arrow keys.
 - The header slider sets generation resolution. Four levels range from 1024 × 1024 to 2048 × 2048 for square images. Open settings ⚙ to set the reference resolution for the current tab. **Automatic** considers image purpose and the number of views per person. Manual limits are 0.5 / 1 / 2 / 4 / 16 MP per image within the shared budget.
 - A dot beside Result or Generate means settings have changed since that run. Restore the earlier settings or run again.
-- In Designer, choose text alignment below the color picker. Text bounds guide the model. Expand **JSON prompt** in layout settings to load the caption.
+- In Designer, choose text alignment below the color picker. Text bounds guide the model.
 - If you erase every stroke, use **Clear mask** to apply an edit to the entire image.
-- Each tab supports one outstanding job. Queue a design while an edit is running. Stop or cancel acts on the selected tab’s job. **Clear** resets the selected tab after confirmation.
+- Use the button next to the quality selector to stop generation.
 - Completed PNGs are saved to `ComfyUI/output/images/ideogram` with the `ideogram_` prefix, local date, time and a unique suffix. With metadata enabled, each PNG carries the final text (`positive_prompt`), actual seed (`seed`) and generation settings (`generation_parameters`). ComfyUI restores the graph from `workflow`. The execution graph is stored in `comfy_prompt`. Use **Copy prompt** on the result in Designer. Connect the `image` output to a separate saver if needed. The other outputs are `json_prompt`, `width` and `height`.
 - Save the workflow to keep layers, prompts, settings and mask strokes. When moving a workflow to another machine, copy the linked images too. The studio follows the ComfyUI theme. Open the gear menu to choose the language and accent color.
 

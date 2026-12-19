@@ -4,14 +4,14 @@ import {labels, studioLocale} from "./_studio_locale.js";
 // Keys can be assigned to any control or its label with data-help.
 const hints = {
     imageStyles: ["Выберите до трёх стилей и нажмите «Применить». Первый задаёт основу, остальные добавляют детали. При редактировании с маской изменится только выделенная область.", "Choose up to three styles and click Apply. The first is primary and the others add details. A masked edit applies the blend only inside the mask."],
-    clearStyle: ["Убрать все стили этой вкладки, сохранив промпт и макет.", "Clear all styles on this tab and keep your prompt and layout."],
+    clearStyle: ["Убрать выбранные стили, сохранив промпт и макет.", "Clear the selected styles and keep your prompt and layout."],
     fixedSeed: ["Закрытый замок фиксирует seed. Открытый замок выбирает случайный seed при запуске.", "A closed lock holds the seed fixed. An open lock picks a random seed on each run."],
     seedValue: ["Введите целое число от 0 до 9007199254740991.", "Enter a whole number from 0 to 9007199254740991."],
     tips: ["Показывать пояснения при наведении мыши или переходе к элементу с клавиатуры.", "Show explanations when you hover or move keyboard focus to a control."],
     fast: ["Модель на входе fast_model. Выберите LoRA во внешнем загрузчике.", "Uses fast_model. Choose the LoRA in the external loader."],
     standard: ["Исходная модель без ускоряющей LoRA.", "Uses the base model without an acceleration LoRA."],
-    fastSteps: ["От 2 до 8 шагов во всех вкладках. Для DMD2 по умолчанию 3.", "2–8 steps across all tabs. Defaults to 3 for DMD2."],
-    standardSteps: ["От 4 до 16 шагов во всех вкладках. По умолчанию 12.", "4–16 steps across all tabs. Defaults to 12."],
+    fastSteps: ["От 2 до 8 шагов. Для DMD2 по умолчанию 3.", "2–8 steps. Defaults to 3 for DMD2."],
+    standardSteps: ["От 4 до 16 шагов. По умолчанию 12.", "4–16 steps. Defaults to 12."],
     magic: ["Перед генерацией модель дополнит описание сцены деталями.", "Let the model expand your scene description before generating the image."],
     snapback: [
         "После генерации сравнивает результат с исходником, возвращает почти неизменённые участки и сглаживает переходы. Полезно при замене деталей. Для смены освещения, цвета или стиля всего кадра выключите Snapback, чтобы сохранить тонкие изменения. Пиксели за пределами маски сохраняются в обоих режимах.",
@@ -19,7 +19,7 @@ const hints = {
     ],
     workingSize: ["Установите разрешение генерации в мегапикселях. При редактировании по маске оно применяется к выделенному фрагменту.", "Set the generation resolution in megapixels. For masked edits it applies to the selected crop."],
     exactType: ["Обычные надписи верхнего слоя наносятся поверх готового кадра тем же шрифтом, что на холсте. Сложные эффекты и встроенные надписи рисует Ideogram. Выключите, чтобы все надписи рисовала модель.", "Simple foreground text is composited using the same font as on the canvas. Ideogram renders integrated lettering and artistic effects. Turn this off to let the model draw all text."],
-    refs: ["Авто учитывает число ракурсов персонажа и сохраняет больше деталей на мокапах. Вручную можно ограничить разрешение каждой фотографии на этой вкладке.", "Automatic accounts for alternate views of a person and retains more detail in mockups. Choose a manual limit per reference for this tab."],
+    refs: ["Авто учитывает число ракурсов персонажа и сохраняет больше деталей на мокапах. Вручную можно ограничить разрешение каждой фотографии.", "Automatic accounts for alternate views of a person and retains more detail in mockups. Choose a manual limit per reference."],
     prompt: ["Создать изображение по описанию и референсам.", "Create an image from a prompt and optional references."],
     designer: ["Собрать композицию из слоёв и задать начертание текста.", "Compose a layout with layers and style its lettering."],
     edit: ["Изменить исходную фотографию по промпту и маске.", "Edit a source photo using a prompt and an optional mask."],
@@ -43,6 +43,7 @@ const hints = {
     style: ["Применить это начертание к выбранному тексту.", "Apply this lettering style to the selected text."],
     objectCard: ["Заменить описание выбранного объекта.", "Replace the selected object's description."],
     template: ["Открыть раздел или применить выбранный вариант макета.", "Open a category or apply the selected layout variant."],
+    collapseBrowser: ["Свернуть Artius Browser.", "Collapse Artius Browser."],
     browser: ["Открыть библиотеку Artius слева и перетаскивать изображения в студию.", "Open the Artius library on the left to drag images into the studio."],
     resize: ["Потяните границу панели. С клавиатуры используйте стрелки.", "Drag the panel edge, or focus it and use the arrow keys."],
     color: ["Выбрать акцентный цвет интерфейса студии.", "Choose the studio’s interface accent color."],
@@ -58,8 +59,13 @@ const hints = {
     ink: ["Задать цвет букв выбранного текстового слоя.", "Set the lettering color of the selected text layer."],
     removeBackground: ["Убрать фон этого слоя на холсте и в образце для генерации. Исходный файл не изменится.", "Remove the background from this layer on the canvas and in the generation guide. The original file stays intact."],
     imageDirection: ["Опишите нужные изменения. Оставьте поле пустым, чтобы сохранить вид изображения.", "Describe changes or leave blank to preserve the appearance of the image."],
-    characterDrop: ["Здесь фото задаёт внешность персонажа. Для обычного слоя перетащите изображение прямо на холст.", "Photos here define character identity. Drop a file directly on the canvas for a regular image layer."],
-    objectReference: ["Выберите персонажа для этого объекта. Все фотографии в карточке относятся к одному человеку.", "Choose a character for this object. All photos on a card show the same person."],
+    characterDrop: ["Добавьте снимки одного человека или предмета. Выберите роль на карточке. Для обычного слоя перенесите файл прямо на холст.", "Add views of one person or item. Choose the role on the card. Drop directly on the canvas for a regular image layer."],
+    openSource: ["Выберите файл или перетащите его сюда для редактирования. Маска ограничивает область правки.", "Choose or drop the original here to edit it. Paint a mask to limit the edit."],
+    addImage: ["Разместить картинку на холсте. Фон можно убрать в настройках слоя.", "Place a picture on the canvas. Remove its background in the layer inspector."],
+    sourceLayers: ["Создать макет из исходника. Для переноса готовых правок сначала выберите «Редактировать результат».", "Start a layout from the source. To include edits, choose Edit result first."],
+    productRole: ["Сохранить форму и цвет предмета. Перетащите карточку на холст, чтобы задать положение.", "Preserve the product’s shape and color. Drag its card onto the canvas to position it."],
+    characterRole: ["Использовать лицо с фото. Одежду, позу и действие опишите в Prompt или в объекте.", "Use the face from a photo. Describe clothing, pose and action in Prompt or in the object."],
+    objectReference: ["Свяжите слой с карточкой персонажа или предмета.", "Link this layer to a character or product card."],
     copyPrompt: ["Скопировать в буфер обмена промпт последней генерации.", "Copy the prompt for the last generated image to the clipboard."],
     fromGraph: ["Взять изображение со входа ноды в текущем workflow.", "Read the image connected to this node in the workflow."],
     saveCrop: ["Использовать выделенный фрагмент как референс.", "Use the selected crop as the reference."],
@@ -121,7 +127,6 @@ export function attachStudioHelp(root, language, enabled) {
         if (el.matches(".library-search")) return hint("search");
         if (el.matches(".library-close,.studio-close")) return hint("close");
         if (el.matches(".studio-layer-idea textarea")) return hint("idea");
-        if (el.matches(".studio-design-tabs [data-key=layers]")) return hint("layers");
         if (el.matches(".studio-ink-controls input,.studio-ink-swatches button")) return hint("ink") + (el.dataset.studioTitle ? " " + el.dataset.studioTitle : "");
         if (el.matches(".studio-settings button")) return hint("color") + " " + label;
         if (el.matches(".studio-crop-area")) return words.cropHint;
@@ -133,7 +138,6 @@ export function attachStudioHelp(root, language, enabled) {
         if (el.matches(".studio-object-library .library-card")) return hint("objectCard") + " " + label;
         if (el.matches(".library-card")) return hint(el.closest(".studio-font-library") ? "style" : "template") + " " + label;
         if (el.matches(".studio-run") && label.includes(words.run)) return hint("run");
-        if (el.matches(".studio-browser-launch button")) return hint("browser");
         const named = Object.keys(hints).find(id => words[id] && words[id] === label);
         return hint(named) || el.dataset.studioTitle || el.closest("[data-studio-title]")?.dataset.studioTitle || label;
     }

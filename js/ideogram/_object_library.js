@@ -2,7 +2,7 @@ import {objectGroups, objectPresets} from "./_object_presets.js";
 import {openPresetLibrary} from "./_preset_library.js";
 
 export function objectArtwork(id) {
-    return new URL("./object-previews/" + encodeURIComponent(id) + ".webp", import.meta.url).href;
+    return new URL("./object-previews/" + encodeURIComponent(id) + ".webp?matte=2", import.meta.url).href;
 }
 
 // Same stable variant order as template artwork: 01–10 followed by the section cover.

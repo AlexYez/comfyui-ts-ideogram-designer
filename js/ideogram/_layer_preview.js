@@ -1,6 +1,7 @@
 import {api} from "/scripts/api.js";
 import {dimsFromAspectMp, LAYOUT_BRIEFS} from "./_ideogram_shared.js";
 import {artworkId} from "./_template_scenes.js";
+import {backgroundPresets} from "./_background_presets.js";
 import {objectPresets} from "./_object_presets.js";
 
 const byDescription = new Map(objectPresets.map(item => [item.desc_snippet, item.id]));
@@ -134,9 +135,10 @@ export async function checkCutout(asset) {
 }
 
 export function previewSubject(image, asset, preset, placed=false) {
+    // Catalog WebPs already carry their matte. Keep the same pixels as the card.
+    if (preset && !preset.startsWith("{")) return;
     if (!preset && (!asset || asset.type && asset.type !== "input")) return;
-    const data = placed ? cutoutData(asset) : preset?.startsWith("{") ? JSON.parse(preset)
-        : preset ? {kind:"object", name:preset} : {kind:"person",asset};
+    const data = placed ? cutoutData(asset) : preset ? JSON.parse(preset) : {kind:"person",asset};
     schedule(image, data, decoded => {
         // Keep the decoded element alive after its temporary URL is revoked.
         decoded.alt = image.alt;
@@ -186,5 +188,7 @@ export function proofSettings(work, state) {
             ...(id ? {kind:"object",name:id} : JSON.parse(sample)), description:block.desc
         };
     }
-    return {visualGuide:true, exactType:state.exactType !== false, proofBackground:proofBackground(work), proofObjects};
+    const preset = backgroundPresets.find(item => item.v === work.background);
+    return {visualGuide:true, exactType:state.exactType !== false, proofBackground:proofBackground(work),
+        proofBackdrop:preset ? {name:preset.id, description:preset.v} : null, proofObjects};
 }

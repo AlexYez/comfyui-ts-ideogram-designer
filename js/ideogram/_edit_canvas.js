@@ -32,6 +32,15 @@ export function renderEditCanvas(stage, {
     const ctx = surface.getContext("2d");
     const mask = document.createElement("canvas");
     const ink = mask.getContext("2d");
+    // Only scan after erasing, once at submission. Limit memory on large photos.
+    surface.hasMaskInk = () => {
+        if (showResult || !picture.naturalWidth) return undefined;
+        for (let y = 0; y < mask.height; y += 64) {
+            const rgba = ink.getImageData(0, y, mask.width, Math.min(64, mask.height-y)).data;
+            for (let a = 3; a < rgba.length; a += 4) if (rgba[a] >= 128) return true;
+        }
+        return false;
+    };
     const cursor = element(stage, "div", null, "studio-brush-cursor");
     cursor.hidden = true;
     function positionCursor(e) {

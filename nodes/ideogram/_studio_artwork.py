@@ -301,19 +301,25 @@ def compose(image, rows):
         dst.lerp_(layer[...,:3], layer[...,3:4])
     return result
 
-def composition_guide(blocks, photos, width, height, artwork, include_titles, samples):
+def composition_guide(blocks, photos, width, height, artwork, include_titles, samples, backdrop=None):
     """Place the first view of each identity and validated object samples in canvas coordinates."""
     from ._inference import asset_path
     from ._ideogram_helpers import character_groups
     import torch
 
-    bindings = {g["layoutBlock"]: photos[g["slots"][0]-1]
-                for g in character_groups({"characterReferences":photos},blocks) if g["layoutBlock"]}
+    bindings = {g["layoutBlock"]: g for g in character_groups({"characterReferences":photos},blocks)
+                if g["layoutBlock"]}
     if not bindings and not samples and not any(b.get("asset") for b in blocks):
         return None
     rendered = False
     canvas = Image.new("RGBA",(width,height),"#1B1C20")
-    if artwork:
+    if backdrop:
+        try:
+            with Image.open(preview_path("background", backdrop)) as field:
+                canvas.paste(field.convert("RGB").resize((width, height), Image.Resampling.LANCZOS))
+        except (ValueError, OSError):
+            pass
+    elif artwork:
         try:
             with Image.open(BytesIO(background(artwork))) as field:
                 canvas.paste(field.resize((width,height)))
@@ -323,7 +329,7 @@ def composition_guide(blocks, photos, width, height, artwork, include_titles, sa
         if not block.get("rect"):
             continue
         x,y,w,h = pixel_box(block["rect"],width,height)
-        photo = bindings.get(block.get("id"))
+        binding = bindings.get(block.get("id"))
         if block.get("asset") and block.get("type") == "obj":
             # A dropped image is one placed layer, never a face crop. Keep
             # its original aspect ratio and PNG transparency in either mode.
@@ -334,10 +340,15 @@ def composition_guide(blocks, photos, width, height, artwork, include_titles, sa
             x += (w-image.width)//2
             y += (h-image.height)//2
             rendered = True
-        elif photo is not None:
-            path = asset_path(photo)
+        elif binding:
+            path = asset_path(photos[binding["slots"][0]-1])
             with Image.open(BytesIO(cutout(path,path.stat().st_mtime_ns))) as src:
-                image = ImageOps.fit(src,(w,h),centering=(.5,.35))
+                if binding["product"]:
+                    image = ImageOps.contain(src,(w,h))
+                    x += (w-image.width)//2
+                    y += (h-image.height)//2
+                else:
+                    image = ImageOps.fit(src,(w,h),centering=(.5,.35))
             rendered = True
         elif block.get("id") in samples and block.get("type") == "obj":
             sample = samples[block["id"]]

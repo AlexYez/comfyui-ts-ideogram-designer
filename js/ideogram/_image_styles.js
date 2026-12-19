@@ -62,7 +62,9 @@ export function styleControl(parent, {root, items, legacyItems = [], state, lang
             for (let i = 0; i < 4; i++) element(icon, "i");
         }
         const label = ids.map(id => localizedName(lookup(id), lang)).join(" + ") || tr("imageStyles");
-        element(pick, "span", label, "studio-style-label");
+        const compact = parent.closest(".studio-layout-actions");
+        element(pick, "span", compact ? tr("imageStyles") : label, "studio-style-label");
+        if (compact) pick.title = label;
         pick.ariaLabel = ids.length ? tr("imageStyles") + " · " + label : label;
     }
     row.addEventListener("stylechange", sync);

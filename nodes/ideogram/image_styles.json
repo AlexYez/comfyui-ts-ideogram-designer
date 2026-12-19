@@ -279,7 +279,7 @@
     "name_en": "Manga",
     "category": "Illustration & Comics",
     "category_ru": "Иллюстрация и комиксы",
-    "prompt": "Black and white Japanese shoujo manga page, huge sparkling stylized eyes, feathered nib strokes, dotted halftone screentone shadows and radiating speed lines, crisp pure white paper"
+    "prompt": "Black and white Japanese shoujo manga, feathered pen strokes, fine sparkling highlights, expressive contours and delicate screen tones"
   },
   {
     "id": "anime-still",
@@ -320,7 +320,7 @@
     "name_en": "Children's Book Illustration",
     "category": "Illustration & Comics",
     "category_ru": "Иллюстрация и комиксы",
-    "prompt": "Whimsical picture book illustration in wax crayon and soft colored pencil, playful exaggerated proportions, tiny dot eyes, rosy circular cheeks, hand drawn clouds and little animals on textured pastel paper"
+    "prompt": "Whimsical picture book illustration in wax crayon and soft colored pencil, playful uneven outlines and warm paper grain"
   },
   {
     "id": "ligne-claire",
@@ -344,7 +344,7 @@
     "name_en": "Caricature",
     "category": "Illustration & Comics",
     "category_ru": "Иллюстрация и комиксы",
-    "prompt": "Editorial caricature with outrageously exaggerated proportions, giant expressive head, comically tiny body, elastic arched eyebrows and a broad crooked smile, lively brush pen and watercolor on white"
+    "prompt": "Bold editorial caricature, playful exaggerated proportions and expressive sweeping ink curves with a loose wash of colour"
   },
   {
     "id": "pin-up",
@@ -376,7 +376,7 @@
     "name_en": "Storybook Pastoral Animation",
     "category": "Illustration & Comics",
     "category_ru": "Иллюстрация и комиксы",
-    "prompt": "Hand-drawn Japanese pastoral animation closeup, youthful expressive cel-painted features, sun sparkling in windblown hair, soft late afternoon shadows, watercolor countryside, tiny cottage under great white clouds"
+    "prompt": "Hand-drawn Japanese pastoral animation, expressive cel-painted shapes, luminous summer palette and watercolor textures"
   },
   {
     "id": "flat-geometric-editorial",
@@ -384,7 +384,7 @@
     "name_en": "Flat Geometric Editorial",
     "category": "Illustration & Comics",
     "category_ru": "Иллюстрация и комиксы",
-    "prompt": "Flat editorial portrait in extremely simple cutout shapes, huge sweeping crescent of black hair and geometric orange profile against a cobalt organic shape, small dots for eyes, bold cropped forms and paper grain"
+    "prompt": "Flat editorial illustration in simple geometric cutouts, sweeping crescents, bold negative space and hard-edged overlapping shapes"
   },
   {
     "id": "cave-painting",
@@ -450,7 +450,7 @@
     "name_en": "Byzantine Mosaic",
     "category": "Ancient & Medieval",
     "category_ru": "Древний мир и Средневековье",
-    "prompt": "Byzantine apse mosaic, brilliant gold tesserae and a radiant circular halo, luminous lapis and jade glass cubes, rigid solemn frontal symmetry, almond eyes, irregular light sparkling on each tile"
+    "prompt": "Byzantine apse mosaic, brilliant gold tesserae, curved concentric tile rows, luminous jewel tones and uneven grout"
   },
   {
     "id": "romanesque-fresco",
@@ -555,7 +555,7 @@
     "name_en": "Irezumi",
     "category": "Asian Art",
     "category_ru": "Восточное искусство",
-    "prompt": "Japanese irezumi tattoo flash, bold black flowing wave bars around a central figure, fierce red peonies and orange koi, heavy black outlines with soft black shading on warm ivory paper"
+    "prompt": "Japanese irezumi tattoo flash, bold black wave linework, graduated ink shading, vermilion and indigo accents"
   },
   {
     "id": "russian-lubok",
@@ -579,7 +579,7 @@
     "name_en": "Aboriginal Dot Painting",
     "category": "Folk Art",
     "category_ru": "Народное искусство",
-    "prompt": "Dense dot art mosaic, the entire figure and background built only from thousands of individual round ochre, ivory, rust and gold dots on black, flowing concentric dotted paths and nested rings, flat stylization"
+    "prompt": "Dense dot art mosaic, all surfaces built only from thousands of individually painted dots in rhythmic curved bands"
   },
   {
     "id": "mesoamerican-codex",
@@ -611,7 +611,7 @@
     "name_en": "Madhubani",
     "category": "Folk Art",
     "category_ru": "Народное искусство",
-    "prompt": "Madhubani painting in bright yellow and red on handmade paper, huge black almond eyes in profile, intricate double outlines, fish motifs, vivid pink lotuses, tiny parallel lines fill every flat shape"
+    "prompt": "Madhubani folk painting, bright yellow and red on handmade paper, double black outlines and dense patterned hatching"
   },
   {
     "id": "warli",
@@ -684,7 +684,7 @@
     "name_en": "Romanticism",
     "category": "European Classics",
     "category_ru": "Европейская классика",
-    "prompt": "Romantic era oil painting of a windswept figure on a cliff, storm clouds breaking over a distant sea, violent waves and a dramatic shaft of sunlight, sublime and turbulent atmosphere"
+    "prompt": "Romantic era oil painting, atmospheric depth, stormy chiaroscuro, dramatic breaks of warm light through cool shadow, sweeping brushwork"
   },
   {
     "id": "realism",
@@ -692,7 +692,7 @@
     "name_en": "Realism",
     "category": "European Classics",
     "category_ru": "Европейская классика",
-    "prompt": "Nineteenth century social realist oil painting on coarse linen, a weathered rural workshop, rough umber strokes, worn work clothes, honest unidealized textures in cool diffused window light"
+    "prompt": "Nineteenth century social realist oil painting on coarse linen, honest natural texture, restrained earthen hues and diffused daylight"
   },
   {
     "id": "gothic-romantic-portraiture",
@@ -756,7 +756,7 @@
     "name_en": "Cubism",
     "category": "Avant-Garde & Modernism",
     "category_ru": "Авангард и модернизм",
-    "prompt": "Extreme cubist portrait. A single asymmetrical split face with the profile nose and frontal eye interlocked, impossible overlapping angular cheek planes in ochre charcoal and muted teal, all features fractured into sharp geometric shapes"
+    "prompt": "Analytical cubism, the same subject fragmented into interlocking angular facets, simultaneous viewing angles and contrasting geometric planes"
   },
   {
     "id": "futurism",
@@ -797,7 +797,7 @@
     "name_en": "Bauhaus",
     "category": "Avant-Garde & Modernism",
     "category_ru": "Авангард и модернизм",
-    "prompt": "Bauhaus graphic print on warm ivory paper, stylized geometric figure in profile constructed from flat overlapping circles and triangular wedges, bold red blue and yellow planes, precise asymmetrical composition without any gradients"
+    "prompt": "Bauhaus graphic print on warm ivory paper, simplified geometric forms, precise circles and angled bars, red, blue and black spot inks"
   },
   {
     "id": "surrealism",
@@ -830,7 +830,7 @@
     "name_en": "Hyperrealism",
     "category": "Avant-Garde & Modernism",
     "category_ru": "Авангард и модернизм",
-    "prompt": "Hyperrealist airbrushed extreme close-up, crisp magnified detail of crystal clear water droplets resting directly on the skin, distinct pores and tiny hair against a pure black background with brilliant glassy reflections"
+    "prompt": "Hyperrealist airbrush technique, extremely crisp microtexture, lifelike reflections and minute tonal transitions"
   },
   {
     "id": "naive-art",
@@ -871,7 +871,7 @@
     "name_en": "Neo-Noir",
     "category": "Photography & Film",
     "category_ru": "Фото и кино",
-    "prompt": "Neo-noir neon night photograph, split lighting with saturated cyan on one side and deep magenta on the other, dark rainy city with blurred neon signs behind wet glass"
+    "prompt": "Neo-noir cinematic night photography, saturated cyan rim light and soft magenta reflections on the same surfaces, deep shadow, atmospheric neon glow, subtle wet highlights"
   },
   {
     "id": "giallo",
@@ -1011,13 +1011,13 @@
     "name_en": "Paper Collage",
     "category": "Paper & Fabric",
     "category_ru": "Бумага и ткань",
-    "prompt": "Hand assembled torn colored paper mosaic, every shape including skin and hair built of small overlapping irregular scraps of solid pastel paper, frayed white edges, visible glue texture on tan card"
+    "prompt": "Hand assembled torn colored paper mosaic, every shape built from overlapping irregular paper fragments, rough white fibres and subtle paper shadows"
   },
   {
     "id": "knitted-toy",
     "name_ru": "Вязаная игрушка",
     "name_en": "Knitted Toy",
-    "prompt": "Macro photograph of a handmade crochet doll, entire figure including face made from chunky knitted yarn loops, embroidered eyes, thick wool strands, tactile fuzzy stitches",
+    "prompt": "Recreate the original subject in handmade crochet, chunky interlocking knitted yarn loops following the existing contours, thick wool strands, tactile fuzzy stitches",
     "category": "Paper & Fabric",
     "category_ru": "Бумага и ткань"
   },
@@ -1043,7 +1043,7 @@
     "name_en": "Amigurumi",
     "category": "Paper & Fabric",
     "category_ru": "Бумага и ткань",
-    "prompt": "Japanese amigurumi crochet plush miniature with a huge round head, tiny body, black safety eyes, rosy stitched cheeks, conspicuous spiral rows of single crochet loops, pale mint studio"
+    "prompt": "Japanese amigurumi craft, dense spiral stitches, tiny plush crochet loops, rounded stuffed forms and visible cotton seams following the subject contours"
   },
   {
     "id": "velvet",
@@ -1115,7 +1115,7 @@
     "name_en": "Claymation",
     "category": "Sculpture & Materials",
     "category_ru": "Скульптура и материалы",
-    "prompt": "A handmade claymation stop motion movie character, the entire figure sculpted from colorful soft modeling clay with rounded simplified features, oversized white cartoon eyeballs, tiny dot pupils and chunky wavy molded hair, miniature set, warm lights"
+    "prompt": "Handmade stop-motion plasticine modelling, softly rounded matte forms with fingerprints, sculpting tool marks and tactile miniature textures"
   },
   {
     "id": "wood-carving",
@@ -1131,7 +1131,7 @@
     "name_en": "Liquid Chrome",
     "category": "Sculpture & Materials",
     "category_ru": "Скульптура и материалы",
-    "prompt": "A dripping liquid chrome bust, solid reflective mercury metal from head to base. All facial features and strands sculpted entirely in mirror polished silver, long molten silver drips along the lower edge, black void, no skin colors"
+    "prompt": "Mirror-polished liquid chrome surfaces, flowing mercury reflections, rounded drip contours and high-contrast specular highlights"
   },
   {
     "id": "holographic",
@@ -1163,7 +1163,7 @@
     "name_en": "Glossy Latex",
     "category": "Sculpture & Materials",
     "category_ru": "Скульптура и материалы",
-    "prompt": "Shiny scarlet latex sculpture, the complete bust molded from smooth glossy red rubber including hair and face with sharp white rectangular specular reflections, crimson monochrome, dark studio"
+    "prompt": "Sculptural glossy scarlet latex, stretched smooth rubber surfaces, crisp bands of reflected light, soft curved seams"
   },
   {
     "id": "neon-contour",
@@ -1236,7 +1236,7 @@
     "name_en": "3D Render",
     "category": "Digital Art",
     "category_ru": "Цифровое искусство",
-    "prompt": "Stylized 3D designer vinyl toy render, smooth molded plastic with visible assembly seams and sculpted chunky shapes, subtle satin highlights, miniature collectible standing on a lavender circular plinth"
+    "prompt": "Stylized 3D render in smooth designer vinyl, rounded silhouettes, clean bevels and soft studio reflections"
   },
   {
     "id": "low-poly",
@@ -1252,7 +1252,7 @@
     "name_en": "Voxel Art",
     "category": "Digital Art",
     "category_ru": "Цифровое искусство",
-    "prompt": "Three-dimensional voxel art figure in a block-building game, chunky cubic head and limbs, stair-stepped hair made of visible large solid golden cubes, blocky square eyes, floating grassy island, solid pastel sky"
+    "prompt": "Chunky three-dimensional voxel art with visible cubic steps, crisp square faces and blocky ambient occlusion"
   },
   {
     "id": "isometric",
@@ -1260,7 +1260,7 @@
     "name_en": "Isometric",
     "category": "Digital Art",
     "category_ru": "Цифровое искусство",
-    "prompt": "Isometric illustration of a miniature furnished studio office, one single person sitting in a chair, a desk with computer and houseplants, a detailed bookcase, cozy amber light and clean lavender floor, orthographic view from above"
+    "prompt": "Isometric miniature diorama, precise parallel perspective, crisp edges, soft contact shadows and detailed small-scale materials"
   },
   {
     "id": "pixel-art",
@@ -1268,7 +1268,7 @@
     "name_en": "Pixel Art",
     "category": "Digital Art",
     "category_ru": "Цифровое искусство",
-    "prompt": "Close-up pixel art portrait from a Game Boy role playing game, screen filled with blocky pixels, four tones of olive and pale lime green, crisp black jagged outlines, dithering in shadows on solid green"
+    "prompt": "Limited-palette retro handheld pixel art, sharply stepped outlines, chunky visible pixel clusters and ordered dithering"
   },
   {
     "id": "ascii-art",
@@ -1284,7 +1284,7 @@
     "name_en": "Wireframe",
     "category": "Digital Art",
     "category_ru": "Цифровое искусство",
-    "prompt": "A hollow glowing cyan 3D grid head and shoulder study, black interior with only bright curving blue lines tracing the contours, fine quadrilateral mesh sweeping across the face and flowing strands, infinite pitch black background"
+    "prompt": "Hollow cyan 3D wireframe tracing the subject contours on black, precise luminous polygon mesh, dark transparent interiors"
   },
   {
     "id": "rounded-3d-mascot",
@@ -1292,7 +1292,7 @@
     "name_en": "Rounded 3D Mascot",
     "category": "Digital Art",
     "category_ru": "Цифровое искусство",
-    "prompt": "Rounded 3D cartoon mascot, exaggerated huge head, enormous glossy expressive eyes, tiny rounded nose and simplified soft hair clumps, warm playful smile, soft peach studio, animated feature film finish"
+    "prompt": "Playful rounded 3D mascot design, exaggerated proportions, soft bevelled volumes, glossy toy-like finish, broad softbox highlights"
   },
   {
     "id": "old-school-tattoo",
@@ -1333,7 +1333,7 @@
     "name_en": "Vaporwave",
     "category": "Aesthetics & Subcultures",
     "category_ru": "Эстетики и субкультуры",
-    "prompt": "Vaporwave digital collage, lilac marble bust with bright cyan shadows in front of a striped pink sunset, receding lavender grid floor, floating retro computer windows and palm silhouettes"
+    "prompt": "Vaporwave digital collage, lilac marble texture, pastel pink and cyan gradients, scanline interference, retro grid motifs"
   },
   {
     "id": "graffiti",

@@ -482,7 +482,8 @@ def character_groups(settings, blocks):
     for slot, photo in enumerate(settings.get("characterReferences") or [], 1):
         key = photo.get("characterId") or (slot if separate else 0)
         if key not in groups:
-            groups[key] = {"slots": [], "layoutBlock": None, "number": photo.get("characterNumber") or len(groups) + 1}
+            groups[key] = {"slots": [], "layoutBlock": None, "number": photo.get("characterNumber") or len(groups) + 1,
+                           "product": photo.get("referenceRole") == "product"}
         group = groups[key]
         group["slots"].append(slot)
         binding = photo.get("layoutBlock")
