@@ -1,7 +1,6 @@
 """Correct small accidental global translations before the native difference blend."""
 import numpy as np
 from scipy import fft
-import torch
 
 
 def align_translation(image, reference, mask=None):

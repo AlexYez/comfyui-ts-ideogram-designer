@@ -26,6 +26,18 @@ LOG_PREFIX = "[TS Ideogram Designer]"
 register_routes()
 
 
+def _read_design(raw, mode):
+    try:
+        design = json.loads(raw or "{}")
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid design_json. Expected a JSON object.") from exc
+    settings = studio_settings(design, mode)
+    blocks = design.get("blocks", [])
+    if not isinstance(blocks, list) or not all(isinstance(block, dict) for block in blocks):
+        raise ValueError("design_json.blocks must be a list of objects.")
+    return design, settings
+
+
 def caption_as_typed(text: str) -> str:
     """The prompt as it is, with no model: for a caption the user already has.
 
@@ -143,7 +155,7 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
     def check_lazy_status(cls, design_json="", mode="designer", **kwargs):
         if "fast_model" not in kwargs or kwargs["fast_model"] is not None:
             return []
-        settings = studio_settings(json.loads(design_json or "{}"), mode)
+        _, settings = _read_design(design_json, mode)
         if settings.get("action") in ("source", "recognize"):
             return []
         return ["fast_model"] if sampling_profile(settings)[2] == "fast_model" else []
@@ -163,8 +175,7 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
     ) -> IO.NodeOutput:
         from ._inference import load_asset, recognize, render, save_result
 
-        design = json.loads(design_json or "{}")
-        settings = studio_settings(design, mode)
+        design, settings = _read_design(design_json, mode)
         workspace = mode
         if mode == "designer" and design.get("background_image"):
             # A single shared guide slot holds the photo and all placed layers.

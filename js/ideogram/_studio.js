@@ -1,3 +1,8 @@
+import {
+    groupPhotos, characterPhotos, selectedReference, hasImageLayers, maxReferences, photoLimit, rewritePhotoTags,
+} from "./_studio_references.js";
+import {studioQueue} from "./_studio_queue.js";
+import {profilesConfig, qualityOf, stepsFor, hasLayout, prepareSubmission} from "./_studio_job.js";
 import {proofSettings, checkCutout} from "./_layer_preview.js";
 import {button, element, syncSlider} from "./_studio_dom.js";
 import {styleControl} from "./_image_styles.js";
@@ -15,20 +20,6 @@ import { rememberFields, restoreFields } from "./_inspector_state.js";
 
 const mime = "application/x-timesaver-artius-asset";
 const characterMime = "application/x-timesaver-designer-character";
-const maxReferences = 5;
-const profilesConfig = {
-    fast: {label:"Fast", min:2, max:8, initial:3},
-    standard: {label:"Standard", min:4, max:16, initial:12},
-};
-function stepsFor(settings, quality) {
-    const {min, max, initial} = profilesConfig[quality];
-    const value = settings[quality + "Steps"];
-    return Number.isInteger(value) ? Math.max(min, Math.min(max, value)) : initial;
-}
-function qualityOf(settings) {
-    if (settings.quality === "preview") return "fast";
-    return settings.quality ?? (settings.preview ? "fast" : "standard");
-}
 const sheet = document.createElement("link");
 sheet.rel = "stylesheet";
 sheet.href = new URL("./studio.css?matte=2", import.meta.url).href;
@@ -499,9 +490,6 @@ export function openStudio(node, options) {
             options.onSave({ ...design(), ref: null, ref_cleared: true });
     }
     function source() { return mode === "edit" ? prefs().source || (!prefs().editSourceCleared && graphAsset) : design().ref; }
-    function hasLayout(work=design()) {
-        return !!(work.blocks?.length || work.layout_id || work.background_image || work.background || work.background_palette?.length || work.style?.preset_id);
-    }
     function enterWorkspace(next, work) {
         disposeEditor();
         mode = next;
@@ -617,7 +605,7 @@ export function openStudio(node, options) {
             if (strokes.at(-1)?.tool === "erase" && (!strokes.some(s => s.tool !== "erase") ||
                 workspace.querySelector("canvas[data-edit-source]")?.hasMaskInk?.() === false))
                 throw Error(tr("emptyMask"));
-        } else if (!prompt && !hasLayout()) throw Error(tr("needPrompt"));
+        } else if (!prompt && !hasLayout(design())) throw Error(tr("needPrompt"));
         for (const [,role,num] of prompt.matchAll(/@(Reference|Референс|Character|Персонаж|Product|Предмет) (\d+)\b/giu)) {
             if (!characterGroups(key).some(g => Number(g.number) === Number(num)))
                 throw Error(tr("missingTag"));
@@ -665,54 +653,12 @@ export function openStudio(node, options) {
             }
             if (generation) work.studio.resultSignature = resultSignature();
             const { output, workflow } = await app.graphToPrompt();
-            const id = String(node.id), target = output[id];
-            if (!target)
-                throw Error(tr("connect"));
-            if (recognition && (!target.inputs.canvas_clip || (!recognitionAsset && !hasSource && !work.studio.recognitionSource && !target.inputs.image)))
-                throw Error(tr("need"));
-            // Trim only the execution graph. Keep both branches in the PNG workflow.
-            if (recognition || readSource || quality !== "fast") delete target.inputs.fast_model;
-            if (runMode === "designer" && (hasLayout(work) || !settings.enhance)) delete target.inputs.magic_clip;
-            if (!recognition && !readSource) {
-                const fast = quality === "fast";
-                if (fast) delete target.inputs.model;
-                if (!target.inputs[fast ? "fast_model" : "model"] || !target.inputs.canvas_clip || !target.inputs.vae)
-                    throw Error(tr(fast ? "connectFast" : "connect"));
-            }
-            if (recognition) {
-                work.ref = recognitionAsset || work.ref || work.studio.recognitionSource;
-                work.studio.action = "recognize";
-                work.studio.ticket = crypto.randomUUID();
-                for (const port of ["model", "magic_clip", "vae"])
-                    delete target.inputs[port];
-            }
-            if (readSource) {
-                if (!target.inputs.image)
-                    throw Error(tr("need"));
-                work.studio.action = "source";
-                for (const port of ["model", "canvas_clip", "magic_clip", "vae"])
-                    delete target.inputs[port];
-            }
-            target.inputs.design_json = JSON.stringify(work);
-            target.inputs.mode = runMode;
-            target.inputs.auto_prompt = prompt;
-            const workflowNode = workflow.nodes.find(n => String(n.id) === id);
-            if (workflowNode) Object.assign(workflowNode.properties, {
-                design_json: target.inputs.design_json, mode: runMode, auto_prompt: prompt
+            const request = prepareSubmission(output, workflow, {
+                nodeId:node.id, work, runMode, quality, prompt, hasSource, recognition,
+                readSource, recognitionAsset, enhance:settings.enhance, tr,
             });
-            const graph = {};
-            function collect(key) {
-                if (graph[key] || !output[key])
-                    return;
-                graph[key] = output[key];
-                for (const v of Object.values(output[key].inputs))
-                    if (Array.isArray(v))
-                        collect(v[0]);
-            }
-            collect(id);
-            const response = await api.queuePrompt(0, { output: graph, workflow });
+            const response = await api.queuePrompt(0, request);
             pendingSeed = null;
-            options.trackRun?.(response.prompt_id);
             const item = {id:response.prompt_id, mode:runMode, readSource, ticket:work.studio.ticket, recognitionRef:work.ref,
                 templateRevision:work.templateRevision,
                 generation:!recognition && !readSource, steps:stepsFor(settings, quality)};
@@ -730,57 +676,10 @@ export function openStudio(node, options) {
             }
         })();
     }
-    let syncing = false;
-    async function syncQueue() {
-        if (syncing || !jobs.size || !root.isConnected) return;
-        syncing = true;
-        const snapshot = [...jobs.values()];
-        try {
-            const response = await api.fetchApi("/queue");
-            if (!response.ok) return;
-            const queue = await response.json();
-            for (const item of snapshot) {
-                if (!root.isConnected || !jobs.has(item.id)) continue;
-                const running = queue.queue_running.some(row => row[1] === item.id);
-                const index = queue.queue_pending.findIndex(row => row[1] === item.id);
-                if (running || index >= 0) {
-                    item.started = running;
-                    item.position = index + 1;
-                    item.missing = 0;
-                    continue;
-                }
-                const history = await api.fetchApi("/history/" + encodeURIComponent(item.id));
-                if (!history.ok || !root.isConnected || !jobs.has(item.id)) continue;
-                const record = (await history.json())[item.id];
-                const output = record?.outputs?.[String(node.id)];
-                if (output) node._tsStudioExecuted?.(output,item);
-                else if (record || (item.missing = (item.missing || 0) + 1) >= 3) {
-                    finish(item);
-                    if (mode === item.mode) refreshCurrentView();
-                }
-            }
-            if (root.isConnected) updateQueueControls();
-        } catch { /* Reconcile after the next successful server response. */ }
-        finally { syncing = false; }
-    }
+    const {syncQueue, stop} = studioQueue({
+        api, jobs, node, root, currentMode:() => mode, finish, refreshCurrentView, updateQueueControls,
+    });
     const queueTimer = setInterval(syncQueue, 1200);
-    async function stop(item) {
-        if (item.stopping || !jobs.has(item.id)) return;
-        item.stopping = true;
-        updateQueueControls();
-        try {
-            // Delete first: if Comfy dequeues between calls, the targeted interrupt handles it.
-            for (const [path,body] of [["/queue",{delete:[item.id]}],["/interrupt",{prompt_id:item.id}]]) {
-                const response = await api.fetchApi(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-                if (!response.ok) throw Error(await response.text());
-            }
-            await syncQueue();
-        } catch (error) {
-            item.stopping = false;
-            updateQueueControls();
-            throw error;
-        }
-    }
     function updateQueueControls() {
         const action = header.querySelector(".studio-run");
         if (action) {
@@ -1319,28 +1218,7 @@ export function openStudio(node, options) {
     }
     const firstReference = key => key === "references" ? 2 : 1;
     function characterGroups(key = "characterReferences") {
-        const characterReferences = prefs()[key] || [];
-        const separateCharacters = key !== "characterReferences" || prefs().separateCharacters;
-        const groups = new Map();
-        for (const [index, ref] of characterReferences.entries()) {
-            const id = ref.characterId || ("legacy-" + (separateCharacters ? index : 0));
-            if (!groups.has(id)) groups.set(id, {id, photos:[], number:ref.characterNumber || groups.size + 1});
-            const group = groups.get(id);
-            if (!group.layoutBlock && design().blocks.some(block => block.type === "obj" && !block.asset && block.id === ref.layoutBlock)) {
-                group.layoutBlock = ref.layoutBlock;
-            }
-            group.photos.push({ref, index});
-        }
-        // Removing the first angle must not reorder the remaining reference cards.
-        // Keep original photo indices for crop, removal and prompt image numbers.
-        return [...groups.values()].sort((a,b) => a.number - b.number);
-    }
-    function characterPhotos(groups) {
-        const photos = [];
-        for (const group of groups) {
-            for (const {ref, index} of group.photos) photos[index] = {...ref, characterId:group.id, characterNumber:group.number, layoutBlock:group.layoutBlock};
-        }
-        return photos.filter(Boolean);
+        return groupPhotos(prefs()[key] || [], key !== "characterReferences" || prefs().separateCharacters, design().blocks);
     }
     function saveCharacterPhotos(list, numberCounter = Math.max(prefs().characterNumberCounter || 0, ...characterGroups().map(group => group.number)), beforeSave) {
         editor?.checkpoint();
@@ -1390,7 +1268,7 @@ export function openStudio(node, options) {
     function rewriteReferences(key, replace, idea) {
         const edit = key === "references";
         const prompt = idea ? idea.value : edit ? prefs().instruction || "" : options.getPrompt();
-        const updated = prompt.replace(/\bimage ([1-5])\b|@(?:Reference|Референс|Character|Персонаж|Product|Предмет) (\d+)\b/giu, replace);
+        const updated = rewritePhotoTags(prompt, replace);
         if (prompt === updated) return;
         if (idea) {
             idea.value = updated;
@@ -1401,9 +1279,6 @@ export function openStudio(node, options) {
     }
     function groupName(group) {
         return tr("autoSlot") + " " + group.number;
-    }
-    function selectedReference(groups, id, role) {
-        return groups.find(group => group.layoutBlock === id) || (role === "mockup_art" ? groups[0] : undefined);
     }
     const photoKey = "characterReferences";
     function bindPhotos(id, photos, role="auto") {
@@ -1742,12 +1617,8 @@ export function openStudio(node, options) {
         strip.classList.toggle("studio-dense", !mockup && used >= 3);
         strip.style.setProperty("--studio-photo-count", Math.max(1,used));
     }
-    function hasImageLayers(work) {
-        return !!work.background_image || work.blocks?.some(b => b.type === "obj" && b.asset) || false;
-    }
     function referenceLimit(key) {
-        const guide = key === "characterReferences" && design().layout_id !== "ad_mockup" && hasImageLayers(design());
-        return maxReferences - Number(key === "references" || guide);
+        return photoLimit(key, design());
     }
     function checkCapacity(key, count) {
         if ((prefs()[key]?.length || 0) + count > referenceLimit(key)) {

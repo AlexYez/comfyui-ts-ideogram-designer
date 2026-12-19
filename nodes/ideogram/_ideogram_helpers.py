@@ -51,7 +51,10 @@ OpenAPI schema):
  - serialize compact with ensure_ascii=False.
 """
 
-import hashlib
+import asyncio
+from hashlib import sha256
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 import json
 import logging
 import os
@@ -630,8 +633,8 @@ def dims_from_design(design_json: str) -> tuple[int, int]:
 # Graph IMAGE -> input dir (best-effort preview underlay)
 # --------------------------------------------------------------------------- #
 GRAPH_REF_PREFIX = "ts_ideogram_studio_ref_"
-# A live node rewrites its reference on every graph run, so anything this old
-# almost certainly belongs to a deleted node / abandoned workflow.
+# Only legacy node-ID previews expire. Content-addressed PNGs may be used
+# by saved workflows long after their graph node has been removed.
 _GRAPH_REF_TTL_SECONDS = 7 * 24 * 3600
 _GRAPH_REF_NAME_RE = re.compile(r"^ts_ideogram_studio_ref_[0-9A-Za-z_-]+\.png$")
 
@@ -641,15 +644,7 @@ def _sanitize_node_id(node_id) -> str:
 
 
 def cleanup_stale_graph_refs(now: float | None = None) -> int:
-    """Delete graph-reference PNGs older than the TTL from the input dir.
-
-    They accumulate one per node id and were never reclaimed after a node /
-    workflow was deleted. Only files matching our exact prefix pattern in the
-    input-dir ROOT are touched; a reference belonging to a live node is
-    recreated on that node's next execute, so an over-eager delete costs at
-    most one missing auto-underlay until the next run. Best-effort: returns
-    the number of files removed.
-    """
+    """Expire only the old temporary graph previews, never workflow assets."""
     try:
         import folder_paths  # noqa: PLC0415
 
@@ -679,6 +674,32 @@ def cleanup_stale_graph_refs(now: float | None = None) -> int:
     return removed
 
 
+def _graph_pointer(node_id):
+    import folder_paths
+
+    directory = Path(folder_paths.get_system_user_directory("ts_ideogram")) / "graph_refs"
+    key = sha256(str(node_id).encode()).hexdigest()
+    return directory / (key + ".txt")
+
+
+def _remember_graph_reference(node_id, filename):
+    # The optional lookup endpoint needs a last-seen filename after restart.
+    # Workflows retain their own immutable asset name, independent of this index.
+    _GRAPH_REF_BY_NODE[str(node_id)] = filename
+    try:
+        pointer = _graph_pointer(node_id)
+        pointer.parent.mkdir(parents=True, exist_ok=True)
+        tmp = NamedTemporaryFile(dir=pointer.parent, delete=False)
+        try:
+            with tmp:
+                tmp.write(filename.encode("ascii"))
+            os.replace(tmp.name, pointer)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+    except (OSError, AttributeError) as exc:
+        ts_logger.warning("%s Could not persist graph preview index: %s", LOG_PREFIX, exc)
+
+
 def save_graph_reference(image_tensor, node_id) -> str | None:
     """Save the first frame of a graph IMAGE tensor into the input dir so the
     editor can show it as a reference underlay. Best-effort; returns the
@@ -702,13 +723,12 @@ def save_graph_reference(image_tensor, node_id) -> str | None:
         if array.ndim == 3 and array.shape[2] == 1:
             array = array[:, :, 0]
         image = Image.fromarray(array)
-        from hashlib import sha256
         digest = sha256(str(array.shape).encode() + array.tobytes()).hexdigest()
         filename = f"ts_ideogram_asset_{digest}.png"
         out_path = os.path.join(folder_paths.get_input_directory(), filename)
         if not os.path.exists(out_path):
             image.save(out_path)
-        _GRAPH_REF_BY_NODE[str(node_id)] = filename
+        _remember_graph_reference(node_id, filename)
         return filename
     except Exception as exc:  # noqa: BLE001
         ts_logger.warning("%s Failed to save graph reference: %s", LOG_PREFIX, exc)
@@ -716,17 +736,22 @@ def save_graph_reference(image_tensor, node_id) -> str | None:
 
 
 def get_graph_reference(node_id) -> str | None:
-    """Filename of the cached graph reference for ``node_id``, or None.
-
-    Falls back to probing the input dir by the deterministic filename, so a
-    reference cached before a ComfyUI restart (the in-memory map is empty then)
-    is still found.
-    """
-    filename = _GRAPH_REF_BY_NODE.get(str(node_id)) or f"{GRAPH_REF_PREFIX}{_sanitize_node_id(node_id)}.png"
+    """Resolve the latest graph preview, including legacy node-ID files."""
     try:
-        import folder_paths  # noqa: PLC0415
-        if os.path.isfile(os.path.join(folder_paths.get_input_directory(), filename)):
-            return filename
+        import folder_paths
+
+        root = Path(folder_paths.get_input_directory())
+        filename = _GRAPH_REF_BY_NODE.get(str(node_id))
+        if not filename:
+            try:
+                filename = _graph_pointer(node_id).read_text("ascii")
+            except (OSError, UnicodeError, AttributeError):
+                filename = None
+        if filename and re.fullmatch(r"ts_ideogram_asset_[0-9a-f]{64}\.png", filename):
+            return filename if (root / filename).is_file() else None
+        legacy = f"{GRAPH_REF_PREFIX}{_sanitize_node_id(node_id)}.png"
+        if (root / legacy).is_file():
+            return legacy
     except Exception:  # noqa: BLE001 - keep the preview aid best-effort
         return None
     return None
@@ -735,6 +760,15 @@ def get_graph_reference(node_id) -> str | None:
 # --------------------------------------------------------------------------- #
 # API routes
 # --------------------------------------------------------------------------- #
+def _preset_catalog():
+    from ._image_styles import style_catalog
+    return {
+        **style_catalog(),
+        "layouts": load_layouts(), "styles": load_styles(), "fonts": load_fonts(),
+        "aspect_ratios": ASPECT_RATIOS, "default_aspect_ratio": DEFAULT_ASPECT_RATIO,
+    }
+
+
 def register_routes() -> None:
     global _ROUTES_REGISTERED
     if _ROUTES_REGISTERED:
@@ -759,22 +793,16 @@ def register_routes() -> None:
 
     @routes.get("/ts_ideogram_studio/presets")
     async def _presets(_request):
-        from ._image_styles import style_catalog
-        return web.json_response({
-            **style_catalog(),
-            "layouts": load_layouts(), "styles": load_styles(), "fonts": load_fonts(),
-            "aspect_ratios": ASPECT_RATIOS, "default_aspect_ratio": DEFAULT_ASPECT_RATIO,
-        })
+        return web.json_response(await asyncio.to_thread(_preset_catalog))
 
     @routes.get("/ts_ideogram_studio/graph_ref")
     async def _graph_ref(request):
         node_id = request.query.get("node_id", "")
-        filename = get_graph_reference(node_id)
+        filename = await asyncio.to_thread(get_graph_reference, node_id)
         return web.json_response({"filename": filename} if filename else {})
 
     @routes.post("/ts_ideogram_studio/layer")
     async def _layer(request):
-        import asyncio
         from ._studio_artwork import preview
         try:
             payload = await request.json()

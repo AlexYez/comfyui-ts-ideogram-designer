@@ -5,14 +5,10 @@ import math
 import re
 from collections import OrderedDict
 from contextlib import contextmanager
-from datetime import datetime
 from hashlib import sha256
-from pathlib import Path
 from threading import Lock
-from uuid import uuid4
 from weakref import ref
 
-import folder_paths
 import comfy.sample
 import comfy.utils
 import comfy.model_management
@@ -21,11 +17,8 @@ import numpy as np
 import torch
 from ._edit_prompt import edit_caption, local_request
 from ._image_styles import apply_style, style_prompt
-from PIL import Image, ImageDraw, ImageOps
-from PIL.PngImagePlugin import PngInfo
-from comfy.cli_args import args
+from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt
-from comfy.utils import common_upscale
 from comfy_extras.nodes_custom_sampler import (
     BasicGuider,
     RandomNoise,
@@ -39,79 +32,31 @@ from comfy_extras.nodes_ideogram4 import (
     ideogram4_sigmas,
 )
 from comfy_extras.nodes_mask import ImageCompositeMasked
+from ._reference_images import (
+    MAX_REFERENCE_IMAGES,
+    REFERENCE_LEVELS,
+    REFERENCE_TOKEN_LIMIT as REFERENCE_TOKEN_LIMIT,
+    _reference_lock,
+    asset_path as asset_path,
+    load_asset as load_asset,
+    ordered_portraits,
+    prepare_references,
+    reference_sizes as reference_sizes,
+    resize,
+    resize_edit,
+)
+from ._reference_prompt import (
+    layout_position as layout_position,
+    reference_layout_instruction,
+    resolve_photo_groups,
+)
+from ._result_png import (
+    save_result as save_result,
+)
 from ._quality import sampling_profile
 from ._layout_prompt import catalog_scene, integrate_catalog_scene, protect_caption, LAYOUT_SYSTEM, refine_layout
 
-from ._ideogram_helpers import character_groups, frac_to_bbox
-
-
-def asset_path(ref):
-    root = Path(folder_paths.get_input_directory()).resolve()
-    path = (root / ref.get("subfolder", "") / ref["filename"]).resolve()
-    if not path.is_relative_to(root) or ref.get("type", "input") != "input":
-        raise ValueError("Expected an uploaded input image.")
-    return path
-
-
-def load_asset(ref):
-    path = asset_path(ref)
-    with Image.open(path) as im:
-        im = ImageOps.exif_transpose(im)
-        im = im.convert(
-            "RGBA" if "A" in im.getbands() or "transparency" in im.info else "RGB"
-        )
-        return torch.from_numpy(np.array(im)).float().unsqueeze(0) / 255
-
-
-def resize(image, w, h):
-    if tuple(image.shape[1:3]) == (h, w):
-        return image
-    return common_upscale(image.movedim(-1, 1), w, h, "lanczos", "disabled").movedim(
-        1, -1
-    )
-
-
-REFERENCE_LEVELS = (0.5, 1, 2, 4, 16)
-REFERENCE_TOKEN_LIMIT = 20480
-MAX_REFERENCE_IMAGES = 5
-
-
-def resize_edit(image, w, h):
-    """Use the same pixel-centre convention in both directions, without byte conversion."""
-    if tuple(image.shape[1:3]) == (h, w):
-        return image
-    return torch.nn.functional.interpolate(
-        image.movedim(-1, 1).float(), size=(h, w), mode="bicubic",
-        align_corners=False, antialias=True,
-    ).clamp_(0, 1).movedim(1, -1)
-
-
-def reference_sizes(sizes, level, token_limit=REFERENCE_TOKEN_LIMIT):
-    """Allocate 32px tiles, reserving a valid minimum for every input."""
-    levels = level if isinstance(level, list) else [level] * len(sizes)
-    plans = []
-    for (w, h), limit in zip(sizes, levels, strict=True):
-        level = limit if limit in REFERENCE_LEVELS or limit == 3 else 1
-        ratio = w / h
-        if not 1 / 6 <= ratio <= 6:
-            raise ValueError("Crop the reference to an aspect ratio between 1:6 and 6:1.")
-        minimum = math.ceil(8 * max(ratio, 1 / ratio)) * 8
-        desired = max(minimum, min(w * h / 1024, level * 1024))
-        plans.append((ratio, minimum, desired))
-    available = token_limit - sum(m for _, m, _ in plans)
-    if available < 0:
-        raise ValueError("Too many references for the Ideogram 4.6 token budget.")
-    sizes_out = [None] * len(plans)
-    for remaining, index in enumerate(sorted(range(len(plans)), key=lambda i: plans[i][2] - plans[i][1])):
-        ratio, minimum, desired = plans[index]
-        extra = min(math.ceil(desired) - minimum, available // (len(plans) - remaining))
-        budget = minimum + extra
-        x = max(8, min(256, math.floor(math.sqrt(budget * ratio))))
-        y = max(8, min(256, math.floor(math.sqrt(budget / ratio))))
-        x, y = min(x, 6 * y), min(y, 6 * x)
-        sizes_out[index] = (32 * x, 32 * y)
-        available -= x * y - minimum
-    return sizes_out
+from ._ideogram_helpers import character_groups
 
 
 def brush_mask(strokes, w, h):
@@ -244,58 +189,6 @@ _MAGIC_PROMPT_CACHE_SIZE = 32
 _magic_prompt_cache = OrderedDict()
 _magic_prompt_cache_lock = Lock()
 _portrait_cache = OrderedDict()
-_reference_cache = OrderedDict()
-_reference_cache_limit = 96 * 1024 * 1024
-_reference_lock = Lock()
-
-
-def prepare_references(inputs, photos, level, *, working_mp=1, artwork=False, edit_size=None):
-    """Cache only resized CPU images. Recompute the size budget for every set."""
-    sizes = [(im.shape[2], im.shape[1]) for im in inputs]
-    sources = []
-    for photo in photos:
-        path = asset_path(photo)
-        stat = path.stat()
-        with Image.open(path) as im:
-            w, h = im.size
-            if im.getexif().get(274) in (5, 6, 7, 8):
-                w, h = h, w
-        sizes.append((w, h))
-        sources.append((path, stat.st_mtime_ns, stat.st_size, stat.st_ino))
-    if level == "auto":
-        # A cropped edit source needs the full sampling resolution. Retain
-        # print detail on mockups and share the portrait budget across views.
-        views = [p.get("characterId") for p in photos]
-        budgets = [min(4, max(1, round(working_mp)))] * len(inputs)
-        for person in views:
-            portrait_mp = .5 if views.count(person) >= 3 else 1
-            budgets.append(4 if artwork else portrait_mp if person else 2)
-        level = budgets
-    if edit_size:
-        # The edit source must occupy exactly the sampling grid. Only auxiliary
-        # photos may use a lower resolution or share the remaining tile budget.
-        w, h = edit_size
-        inputs = [resize_edit(inputs[0][..., :3], w, h)]
-        rest = level[1:] if isinstance(level, list) else level
-        plan = [edit_size] + reference_sizes(sizes[1:], rest, REFERENCE_TOKEN_LIMIT - w*h//1024)
-    else:
-        plan = reference_sizes(sizes, level)
-    result = [resize(im[..., :3], *size) for im, size in zip(inputs, plan)]
-    for photo, source, size in zip(photos, sources, plan[len(inputs):]):
-        key = (source, size)
-        with _reference_lock:
-            cached = _reference_cache.get(key)
-            if cached is not None:
-                _reference_cache.move_to_end(key)
-        if cached is None:
-            cached = resize(load_asset(photo)[..., :3], *size).contiguous()
-            if cached.nbytes <= _reference_cache_limit:
-                with _reference_lock:
-                    _reference_cache[key] = cached
-                    while sum(t.nbytes for t in _reference_cache.values()) > _reference_cache_limit:
-                        _reference_cache.popitem(last=False)
-        result.append(cached)
-    return result
 
 
 def reference_fingerprint(image):
@@ -388,30 +281,6 @@ def _run_magic_prompt(clip, prompt, seed, width, height, refs):
         )[0]
 
 
-def ordered_portraits(photos, prompt, offset, designer=False):
-    """Keep alternate views together while preserving stored image links."""
-    order = {}
-    for index, photo in enumerate(photos):
-        order.setdefault(photo.get("characterId") or index, []).append(index)
-    indices = [index for batch in order.values() for index in batch]
-    if indices == list(range(len(photos))):
-        return photos, prompt
-    slots = {old + offset + 1: new + offset + 1 for new, old in enumerate(indices)}
-
-    def remap(match):
-        slot = int(match[1])
-        return f"image {slots.get(slot, slot)}"
-
-    if designer:
-        layout = json.loads(prompt)
-        if "high_level_description" in layout:
-            layout["high_level_description"] = re.sub(r"\bimage ([1-5])\b", remap, layout["high_level_description"], flags=re.I)
-        prompt = json.dumps(layout, ensure_ascii=False)
-    else:
-        prompt = re.sub(r"\bimage ([1-5])\b", remap, prompt, flags=re.I)
-    return [photos[index] for index in indices], prompt
-
-
 def portrait_labels(clip, groups, refs, offset):
     """Disambiguate different people without inferring wardrobe or scene."""
     if len(groups) < 2:
@@ -497,8 +366,8 @@ def classify_subject(clip, image, seed, locale):
     match = re.search(r"\b(person|object)\b", reply, re.I)
     if not match:
         raise ValueError(
-            "Не удалось определить тип референса. Выберите «Внешность» или «Форму и детали»."
-            if str(locale).startswith("ru") else "Could not classify the reference. Choose Likeness or Shape & details."
+            "Не удалось определить тип референса. Выберите «Персонаж» или «Предмет»."
+            if str(locale).startswith("ru") else "Could not classify the reference. Choose Character or Object."
         )
     label = "person" if match[1].lower() == "person" else "product"
     with _reference_lock:
@@ -532,217 +401,6 @@ def classify_views(clip, layout, seed, photos, groups, refs, offset, enhance, mo
         if group["product"] or label in ("product", "object"):
             labels.pop(group["number"], None)
     return labels
-
-
-def reference_layout_instruction(layout, settings, blocks, photo_count, has_guide, labels=None):
-    groups = character_groups(settings, blocks)
-    artwork = next((b for b in blocks if b.get("role") == "mockup_art" and b.get("rect")), None)
-    print_group = groups[0] if artwork and groups else None
-    labels = labels or {}
-    regions = {block["id"]: block["rect"] for block in blocks if block.get("id") and block.get("rect")}
-    offset = int(has_guide)
-    composition = layout.get("compositional_deconstruction", {})
-    elements = composition.get("elements", [])
-    bound_elements = set()
-    # Distinct layers can share a rectangle. Match each emitted object once in layer order.
-    by_block = {}
-    unassigned = [e for e in elements if e.get("type") == "obj"]
-    for block in blocks:
-        rect = block.get("rect")
-        if not rect or (block.get("type") != "obj" and not block.get("visual_only")):
-            continue
-        box = frac_to_bbox(rect["x"], rect["y"], rect["w"], rect["h"])
-        match = next((i for i, e in enumerate(unassigned) if e.get("bbox") == box), None)
-        if match is not None:
-            by_block[block.get("id")] = unassigned.pop(match)
-    changes = []
-
-    def portrait_reference(match):
-        slot = int(match[1])
-        return f"image {slot + offset}" if slot <= photo_count else match[0]
-
-    brief = re.sub(r"\bimage ([1-5])\b", portrait_reference, layout.get("high_level_description", ""), flags=re.IGNORECASE)
-    character_labels = {}
-    for group in groups:
-        images = " and ".join(f"image {slot + offset}" for slot in group["slots"])
-        subject = "product" if group["product"] else labels.get(group["number"], "person")
-        character_labels[str(group["number"])] = images if print_group else f"the {subject} from {images}"
-
-    def character_reference(match):
-        return character_labels.get(match[1], match[0])
-
-    brief = re.sub(r"@(?:character|персонаж|product|предмет|reference|референс) (\d+)\b", character_reference, brief, flags=re.IGNORECASE)
-    if has_guide:
-        changes.append({"type": "layout_reference", "desc": "Use image 1 as the spatial guide for the new composition."})
-    if composition.get("background"):
-        changes.append({"type": "background_variation", "desc": "Set the background to " + composition["background"]})
-    preserved = []
-    for index, group in enumerate(groups, 1):
-        subject = character_labels[str(group["number"])]
-        if print_group:
-            rect = artwork["rect"]
-            box = frac_to_bbox(rect["x"], rect["y"], rect["w"], rect["h"])
-            bound_elements.add(id(by_block.get(artwork.get("id"))))
-            changes.append({"type": "object_add", "desc": f"Fit the entire picture from {subject} onto the advertising surface {layout_position(box)}, edge to edge, as a flat print or screen image."})
-            preserved.append({"type": "object_preservation", "desc": f"Keep the original composition, product shape, colors, logos and all lettering of {subject} intact."})
-            continue
-        if group["product"]:
-            element = by_block.get(group["layoutBlock"])
-            line = f"Use {subject} exactly once"
-            if element:
-                bound_elements.add(id(element))
-                line += " " + layout_position(element["bbox"])
-                if element["desc"] not in ("The supplied product.", "The subject from the assigned reference."):
-                    line += ". " + element["desc"]
-            line += (". Integrate the product into its surroundings with matching light and perspective. "
-                     "Where it rests on a surface, align the surface with its base and add a contact shadow.")
-            changes.append({"type": "object_add", "desc": line})
-            preserved.append({"type":"object_preservation",
-                              "desc": f"Preserve the distinctive shape, color, materials and markings of {subject}."})
-            continue
-        line = f"Place {subject}"
-        preserved.append({"type": "character_reference:character_same",
-                          "desc": f"Preserve the distinctive facial features of {subject}."})
-        rect = regions.get(group["layoutBlock"])
-        if rect:
-            box = frac_to_bbox(rect["x"], rect["y"], rect["w"], rect["h"])
-            line += " " + layout_position(box) + "."
-            element = by_block.get(group["layoutBlock"])
-            if element:
-                direction = element["desc"].rstrip(". ")
-                line += (" Recreate this scene exactly: " + direction + ". "
-                         "Prioritize the specified action, pose and prop placement. "
-                         "Use the described clothing and accessories instead of the original outfit. "
-                         "Match all exposed skin, including the hands, to this character's face unless specified otherwise.")
-                bound_elements.add(id(element))
-        elif len(groups) > 1:
-            x = round((index - 0.5) * 1000 / len(groups))
-            line += " " + layout_position([500, x, 500, x]) + "."
-        else:
-            line += " in the scene."
-        changes.append({"type": "character_reference:character_modify", "desc": line})
-    for block in blocks:
-        if not block.get("asset") or not has_guide:
-            continue
-        element = by_block.get(block.get("id"))
-        if element is None:
-            continue
-        bound_elements.add(id(element))
-        position = layout_position(element["bbox"])
-        if block.get("scene_photo"):
-            preserved.append({"type":"background_reference","desc":"Keep the photographic setting from image 1."})
-            continue
-        content = "isolated foreground subject" if block.get("removeBackground") else "placed image"
-        if str(block.get("desc") or "").strip() not in ("", block["asset"].get("filename")):
-            changes.append({"type": "object_modify",
-                            "desc": f"Modify the {content} from image 1 {position}. " + element["desc"]})
-        else:
-            preserved.append({"type": "object_preservation",
-                              "desc": f"Keep the {content} from image 1 {position}, preserving its shape, colors and details."})
-    for element in elements:
-        box = element.get("bbox", [])
-        if id(element) in bound_elements:
-            continue
-        position = " " + layout_position(box) if box else ""
-        if element["type"] == "text":
-            description = element["desc"]
-            # In instruction mode, headline size inferred only from height
-            # competes with the horizontal bounds of inset text.
-            if len(box) == 4 and min(box[1], 1000 - box[3]) >= 100:
-                description = description.replace(
-                    "large prominent headline", "medium-sized compact title with generous negative space on both sides", 1
-                )
-            changes.append({"type": "text_add", "desc": f'Add "{element["text"]}"{position}, {description}.'})
-        else:
-            changes.append({"type": "object_add", "desc": f'Render this layer once{position}: {element["desc"]}'})
-    style = layout.get("style_description", {})
-    style_text = ", ".join(value for value in (
-        style.get("medium"), style.get("aesthetics"), style.get("lighting"), style.get("photo") or style.get("art_style"),
-    ) if value)
-    style_changes = [{"type": "style_transfer", "desc": "Use " + style_text}] if style_text else []
-    if style.get("color_palette") and not print_group:
-        style_changes.append({"type": "color_palette", "desc": "Use " + ", ".join(style["color_palette"])})
-    if print_group:
-        summary = f"Photograph a realistic advertising mockup displaying {character_labels[str(print_group['number'])]} exactly once. Change only the surroundings."
-    elif groups:
-        people = sum(not g["product"] for g in groups)
-        count = "exactly one person" if people == 1 else f"exactly {people} distinct people, each appearing once"
-        summary = (f"Create a new composition with {count}, using the assigned portraits for facial identity only."
-                   if people else "Create a new composition using the supplied product references.")
-        if people and people < len(groups):
-            summary += " Match the assigned products to their own reference photos."
-    else:
-        summary = "Create a new composition using image 1 as the spatial guide."
-    text_boxes = [e["bbox"] for e in elements if e.get("type") == "text" and e.get("bbox")]
-    if text_boxes and not print_group:
-        # Reserve a shared header or footer only when all copy fits there.
-        if max(box[2] for box in text_boxes) <= 400:
-            summary += " Reserve the top of the composition for all lettering, above the main subjects."
-        elif min(box[0] for box in text_boxes) >= 600:
-            summary += " Reserve the bottom of the composition for all lettering, below the main subjects."
-    return {
-        "high_level_instruction": f"{summary} {brief}".strip(),
-        "content_change_instructions": changes,
-        "content_that_stay_the_same": preserved,
-        "style_change_instructions": style_changes,
-        "style_that_stay_the_same": [],
-    }
-
-
-def layout_position(box):
-    top, left, bottom, right = box
-    x, y = round((left + right) / 20), round((top + bottom) / 20)
-    horizontal = "left" if x < 42 else "right" if x > 58 else "center"
-    vertical = "top" if y < 38 else "bottom" if y > 62 else "middle"
-    if vertical == "middle":
-        anchor = "in the center" if horizontal == "center" else f"on the viewer's {horizontal}"
-    else:
-        anchor = f"at the {vertical} {horizontal}"
-    position = f"{anchor}, centered {x}% across and {y}% down the canvas"
-    if right > left and bottom > top:
-        position += f", filling a region {round((right-left)/10)}% wide and {round((bottom-top)/10)}% high"
-    return position
-
-
-def resolve_photo_groups(prompt, photos, first_slot, labels=None):
-    """Resolve grouped views against the actual order passed to both encoders."""
-    products = {str(p.get("characterNumber")) for p in photos if p.get("referenceRole") == "product"}
-    groups = {}
-    for slot, photo in enumerate(photos, first_slot):
-        if photo.get("characterId") and photo.get("characterNumber"):
-            groups.setdefault(str(photo["characterNumber"]), []).append(f"image {slot}")
-    if not groups:
-        return prompt
-    names = {
-        number: "the " + ("product" if number in products else (labels or {}).get(int(number), "person")) + " from " + " and ".join(images)
-        for number, images in groups.items()
-    }
-    resolved = re.sub(r"@(?:character|персонаж|product|предмет|reference|референс) (\d+)\b", lambda m: names.get(m[1], m[0]), prompt, flags=re.I)
-    notes = [
-        ", ".join(images) + (" show different views of the same product." if number in products
-                             else " show different views of the same person. Use them together for a single identity.")
-        for number, images in groups.items() if len(images) > 1
-    ]
-    if len(groups) > 1:
-        notes.insert(0, "Show each referenced subject once in a single composition.")
-        notes.extend(name.capitalize() + "." for name in names.values() if name not in resolved)
-    for number, name in names.items():
-        if number in products:
-            notes.append(f"Preserve the exact shape, color and details of {name}.")
-        elif len(groups) == 1 and any(p.get("referenceRole") == "character" for p in photos):
-            notes.append(f"Use {name} for identity. Follow the requested clothing, pose and lighting.")
-    if notes and resolved.lstrip().startswith("{"):
-        try:
-            caption = json.loads(resolved)
-        except ValueError:
-            pass
-        else:
-            content = caption.get("instruction_caption", caption)
-            field = "high_level_instruction" if content is not caption else "high_level_description"
-            if isinstance(content, dict):
-                content[field] = "\n".join([str(content.get(field, "")), *notes]).strip()
-                return json.dumps(caption, ensure_ascii=False, separators=(",", ":"))
-    return "\n".join([resolved, *notes])
 
 
 def finish_edit(image, source, *, crop=None, mask=None, blend=None):
@@ -1031,27 +689,3 @@ def render(
     if settings.get("imageStyle"):
         parameters["image_style"] = settings["imageStyle"]
     return prompt, image, conditioning_text or prompt, parameters
-
-
-def save_result(image, effective_prompt, input_prompt, parameters, graph, extra_pnginfo):
-    folder = Path(folder_paths.get_output_directory()) / "images" / "ideogram"
-    folder.mkdir(parents=True, exist_ok=True)
-    name = (
-        datetime.now().strftime("ideogram_%Y-%m-%d_%H-%M-%S_%f") + "_" + uuid4().hex[:8] + ".png"
-    )
-    pixels = image[0].detach().cpu().mul(255).round().clamp(0, 255).byte().numpy()
-    metadata = None
-    if not args.disable_metadata:
-        metadata = PngInfo()
-        if graph is not None:
-            # Keep the executable graph separate from the generation metadata.
-            # Readers treat an API graph in "prompt" as the sole seed source.
-            metadata.add_text("comfy_prompt", json.dumps(graph))
-        if extra_pnginfo and "workflow" in extra_pnginfo:
-            metadata.add_text("workflow", json.dumps(extra_pnginfo["workflow"]))
-        metadata.add_itxt("positive_prompt", effective_prompt)
-        metadata.add_itxt("ideogram_input_prompt", input_prompt)
-        metadata.add_text("seed", str(parameters["seed"]))
-        metadata.add_text("generation_parameters", json.dumps(parameters))
-    Image.fromarray(pixels).save(folder / name, pnginfo=metadata)
-    return {"filename": name, "subfolder": "images/ideogram", "type": "output"}

@@ -1,3 +1,4 @@
+import {roundPixel} from "./_geometry.js";
 import {button, element} from "./_studio_dom.js";
 
 export function renderEditCanvas(stage, {
@@ -210,7 +211,7 @@ export function renderEditCanvas(stage, {
         ink.beginPath();
         if (stroke.size === 1) {
             for (const [x,y] of points) {
-                const px = Math.round(x * (mask.width-1)), py = Math.round(y * (mask.height-1));
+                const px = roundPixel(x * (mask.width-1)), py = roundPixel(y * (mask.height-1));
                 ink.fillRect(px,py,1,1);
                 ink.lineTo(px+.5,py+.5);
             }

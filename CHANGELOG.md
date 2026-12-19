@@ -2,6 +2,26 @@
 
 [Руководство на русском](README.md) · [English guide](README.en.md)
 
+## 1.1.1 — 2026-12-19
+
+### Русский
+
+- Генерация по тексту, работа со слоями и редактирование фото объединены на одном холсте. Настройки выбранного слоя открываются под списком слоёв.
+- На карточке референса можно выбрать **Авто**, **Персонаж** или **Предмет**. Дополнительные ракурсы добавляются на ту же карточку. При перенумерации референсов буквальные надписи в JSON сохраняются.
+- Добавлены 100 фонов и единая библиотека из 197 объектов с прозрачными превью. Описания пресетов можно редактировать. В поддерживаемых макетах **Точная типографика** сохраняет начертание и текст при выводе.
+- Snapback работает автоматически. Индикатор показывает, применяется ли правка ко всему кадру или к выделенному фрагменту. Исправлено округление координат кисти размером 1 пиксель и размеров холста в пользовательских форматах.
+- После временного сбоя связи студия повторяет загрузку каталогов при следующем открытии. Чтение файлов каталога вынесено из основного потока сервера.
+- Исправлены очистка отменённых заданий и восстановление превью подключённых изображений после перезапуска. Для некорректных настроек workflow добавлены сообщения с названием проблемного поля.
+
+### English
+
+- Text generation, layer editing and photo edits now share one canvas. The selected layer’s controls appear below the layer list.
+- Choose **Auto**, **Character** or **Object** on each reference card. Add more views to the same card. Renumbering references now preserves literal lettering in JSON prompts.
+- Added 100 backgrounds and a unified library of 197 objects with transparent previews. Edit preset descriptions directly. **Exact typography** preserves wording and letterforms in supported layouts.
+- Snapback runs automatically. The mask indicator shows whether the edit affects the full image or a selected area. Fixed rounding for one-pixel brush strokes and custom canvas sizes.
+- Reopening Studio retries failed gallery requests. Catalogue files load off the server’s main event loop.
+- Fixed cleanup of cancelled jobs and recovery of connected image previews after a restart. Invalid workflow settings now identify the affected field.
+
 ## 1.1.0 — 2026-12-17
 
 ### Русский

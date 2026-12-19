@@ -55,9 +55,7 @@ export function setupIdeogramNode(node) {
     };
 
     let design = parseDesign(readPersistedDesign(node));
-    let presets;
     let removed = false;
-    const pendingRuns = new Set();
 
     function applyDesign(next) {
         design = next || makeDefaultDesign();
@@ -103,8 +101,7 @@ export function setupIdeogramNode(node) {
     }
 
     async function openEditor() {
-        presets ??= loadPresets();
-        const library = await presets;
+        const library = await loadPresets();
         if (removed) return;
         const imageLink = node.inputs?.find(input => input.name === "image")?.link;
         const graphRef = imageLink != null && imageLink === node.properties?.graphImageLink
@@ -120,7 +117,6 @@ export function setupIdeogramNode(node) {
             design,
             presets: library,
             graphRef,
-            trackRun: id => pendingRuns.add(id),
             onSave: applyDesign,
         });
     }
@@ -174,11 +170,9 @@ export function setupIdeogramNode(node) {
     };
     const outputListeners = new AbortController();
     api.addEventListener("executed", ({detail}) => {
-        if (String(detail.display_node ?? detail.node) === String(node.id) && pendingRuns.delete(detail.prompt_id))
+        if (String(detail.display_node ?? detail.node) === String(node.id) && node._tsStudioJobs?.has(detail.prompt_id))
             recordOutput(detail.output);
     }, {signal:outputListeners.signal});
-    for (const event of ["execution_success", "execution_error", "execution_interrupted"])
-        api.addEventListener(event, ({detail}) => pendingRuns.delete(detail.prompt_id), {signal:outputListeners.signal});
 
     // Graph saves and clipboard copies can occur during a typing burst.
     const serialize = node.serialize;
@@ -196,7 +190,6 @@ export function setupIdeogramNode(node) {
     node._tsIdeoCleanup = () => {
         removed = true;
         outputListeners.abort();
-        pendingRuns.clear();
         node._tsStudioClose?.();
         for (const item of node._tsStudioJobs?.values() || []) {
             if (item.frame) URL.revokeObjectURL(item.frame);

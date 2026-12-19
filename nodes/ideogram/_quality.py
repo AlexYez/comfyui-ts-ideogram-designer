@@ -1,12 +1,20 @@
 """Sampling profiles select an externally supplied diffusion model."""
 
-# Default, minimum, maximum, model socket. Keep in sync with _studio.js.
+# Default, minimum, maximum, model socket. Keep in sync with _studio_job.js.
 PROFILES = {"fast": (3, 2, 8, "fast_model"), "standard": (12, 4, 16, "model")}
 
 
 def studio_settings(design, mode):
-    settings = design.get("studio", {})
-    return {**settings, **settings.get("modeSettings", {}).get(mode, {})}
+    def mapping(value, field):
+        if not isinstance(value, dict):
+            raise ValueError(f"{field} must be a JSON object.")
+        return value
+
+    mapping(design, "design_json")
+    settings = mapping(design.get("studio", {}), "studio")
+    modes = mapping(settings.get("modeSettings", {}), "studio.modeSettings")
+    selected = mapping(modes.get(mode, {}), f"studio.modeSettings.{mode}")
+    return {**settings, **selected}
 
 
 def sampling_profile(settings):

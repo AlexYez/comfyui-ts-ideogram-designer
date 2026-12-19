@@ -102,17 +102,17 @@ def render_type(block, width, height):
         font = face(key, size, block.get("weight"))
         outline = round(size*.043) if leg.get("outline") else 0
         args = dict(font=font, spacing=round(size*.12), align=align, stroke_width=outline)
-        l,t,r,b = draw.multiline_textbbox((0,0), text, **args)
-        if r-l <= w-2*px and b-t <= h-2*py:
-            best = (args,l,t,r,b)
+        left,t,r,b = draw.multiline_textbbox((0,0), text, **args)
+        if r-left <= w-2*px and b-t <= h-2*py:
+            best = (args,left,t,r,b)
             lo = size+1
         else:
             hi = size-1
     if not best:
         raise ValueError("Text does not fit the layer")
-    args,l,t,r,b = best
-    x = {"left":px, "center":(w-r+l)//2, "right":w-px-r+l}[align]
-    xy = x-l, (h-b+t)//2-t
+    args,left,t,r,b = best
+    x = {"left":px, "center":(w-r+left)//2, "right":w-px-r+left}[align]
+    xy = x-left, (h-b+t)//2-t
     if glow or category in {"material","liquid","organic","light"}:
         pattern = Image.new("RGBA", (w,h))
         ImageDraw.Draw(pattern).multiline_text(xy,text,fill=color,**args)
@@ -125,7 +125,8 @@ def render_type(block, width, height):
             bands = {"light":["#FFF6A4","#FF911C","#D83014"],"organic":["#9FC963","#EFDD87","#3B7338"],
                      "liquid":["#C9FFFF","#0688DB","#6EEDF5"],"material":["#EEF4FA","#6B7E91","#FFFFFF","#879FBC"]}
             stops = bands[category]
-            if key in ("molten_gold","honey"): stops = ["#FFF7AD","#BF610B","#FFDC58"]
+            if key in ("molten_gold","honey"):
+                stops = ["#FFF7AD","#BF610B","#FFDC58"]
             ramp = Image.new("RGB",(1,len(stops)))
             for i,c in enumerate(stops):
                 ImageDraw.Draw(ramp).point((0,i), fill=c)
