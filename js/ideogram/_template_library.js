@@ -1,3 +1,4 @@
+import { videoPresets } from "./_video_presets.js";
 import {artworkId} from "./_template_scenes.js";
 import { LAYOUT_BRIEFS, localizedDesc, localizedName } from "./_ideogram_shared.js";
 import {studioLocale, studioText} from "./_studio_locale.js";
@@ -26,10 +27,12 @@ const excludedPreviews = new Set([
     "web_banner-10", "youtube_thumbnail",
 ]);
 function catalogVariants(layoutId) {
-    return (LAYOUT_BRIEFS[layoutId] || [null]).map((brief, index) => {
+    const built = (LAYOUT_BRIEFS[layoutId] || [null]).map((brief, index) => {
         const id = artworkId(layoutId, brief, index);
         return {brief, id};
     }).filter(({id}) => !excludedPreviews.has(id));
+    const extra = layoutId === "youtube_thumbnail" ? videoPresets.map(brief => ({id:brief.id, brief})) : [];
+    return [...built.filter(entry => entry.brief?.sectionCover), ...extra, ...built.filter(entry => !entry.brief?.sectionCover)];
 }
 function inGroup(id, group) {
     return group === "all" || (group === "custom" ? !builtins.has(id) : sectionIds.get(group)?.has(id));
@@ -140,12 +143,12 @@ export function openTemplateLibrary(host, state, layouts, activeId, activeBrief,
             b.onclick = action;
         }
         if (section) {
-            const ordered = catalogVariants(section.id).sort((a, b) => Number(!!b.brief?.sectionCover) - Number(!!a.brief?.sectionCover));
+            const ordered = catalogVariants(section.id);
             ordered.forEach(({id, brief}) => {
                 const name = brief?.[language] || brief?.en || localizedName(section, language);
                 if (![name, brief?.en, brief?.ru].join(" ").toLocaleLowerCase().includes(query)) return;
                 const sample = brief?.texts?.map(t => t[language] || t.en).filter(Boolean).join(" · ");
-                card(id, name, "", sample || name, section.id === activeId && activeBrief === brief?.v,
+                card(id, name, "", sample || name, section.id === activeId && activeBrief === (brief?.design ? id : brief?.v),
                     builtins.has(section.id), () => { remember(); dialog.close(); apply(section, brief, builtins.has(section.id) ? id : null); });
             });
         } else {

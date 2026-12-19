@@ -4,6 +4,7 @@ import {labels, studioLocale} from "./_studio_locale.js";
 // Keys can be assigned to any control or its label with data-help.
 const hints = {
     imageStyles: ["Выберите до трёх стилей и нажмите «Применить». Первый задаёт основу, остальные добавляют детали. При редактировании с маской изменится только выделенная область.", "Choose up to three styles and click Apply. The first is primary and the others add details. A masked edit applies the blend only inside the mask."],
+    useResult: ["Открыть готовую картинку как новый исходник для редактирования.", "Use the finished image as the new edit source."],
     clearStyle: ["Убрать выбранные стили, сохранив промпт и макет.", "Clear the selected styles and keep your prompt and layout."],
     fixedSeed: ["Закрытый замок фиксирует seed. Открытый замок выбирает случайный seed при запуске.", "A closed lock holds the seed fixed. An open lock picks a random seed on each run."],
     seedValue: ["Введите целое число от 0 до 9007199254740991.", "Enter a whole number from 0 to 9007199254740991."],
@@ -13,10 +14,6 @@ const hints = {
     fastSteps: ["От 2 до 8 шагов. Для DMD2 по умолчанию 3.", "2–8 steps. Defaults to 3 for DMD2."],
     standardSteps: ["От 4 до 16 шагов. По умолчанию 12.", "4–16 steps. Defaults to 12."],
     magic: ["Перед генерацией модель дополнит описание сцены деталями.", "Let the model expand your scene description before generating the image."],
-    snapback: [
-        "После генерации сравнивает результат с исходником, возвращает почти неизменённые участки и сглаживает переходы. Полезно при замене деталей. Для смены освещения, цвета или стиля всего кадра выключите Snapback, чтобы сохранить тонкие изменения. Пиксели за пределами маски сохраняются в обоих режимах.",
-        "After generation, Snapback compares the edit with the original, restores areas that changed very little and blends transitions. Useful for local edits. Turn it off to preserve subtle changes to lighting, color or style across the whole image. Pixels outside your mask stay unchanged either way."
-    ],
     workingSize: ["Установите разрешение генерации в мегапикселях. При редактировании по маске оно применяется к выделенному фрагменту.", "Set the generation resolution in megapixels. For masked edits it applies to the selected crop."],
     exactType: ["Обычные надписи верхнего слоя наносятся поверх готового кадра тем же шрифтом, что на холсте. Сложные эффекты и встроенные надписи рисует Ideogram. Выключите, чтобы все надписи рисовала модель.", "Simple foreground text is composited using the same font as on the canvas. Ideogram renders integrated lettering and artistic effects. Turn this off to let the model draw all text."],
     refs: ["Авто учитывает число ракурсов персонажа и сохраняет больше деталей на мокапах. Вручную можно ограничить разрешение каждой фотографии.", "Automatic accounts for alternate views of a person and retains more detail in mockups. Choose a manual limit per reference."],
@@ -59,12 +56,26 @@ const hints = {
     ink: ["Задать цвет букв выбранного текстового слоя.", "Set the lettering color of the selected text layer."],
     removeBackground: ["Убрать фон этого слоя на холсте и в образце для генерации. Исходный файл не изменится.", "Remove the background from this layer on the canvas and in the generation guide. The original file stays intact."],
     imageDirection: ["Опишите нужные изменения. Оставьте поле пустым, чтобы сохранить вид изображения.", "Describe changes or leave blank to preserve the appearance of the image."],
-    characterDrop: ["Добавьте снимки одного человека или предмета. Выберите роль на карточке. Для обычного слоя перенесите файл прямо на холст.", "Add views of one person or item. Choose the role on the card. Drop directly on the canvas for a regular image layer."],
+    autoRole: [
+        "Авто. Модель определяет по фото, что сохранить — черты лица персонажа или форму, цвет и детали предмета. Если в кадре есть и человек, и предмет, выберите нужную роль вручную.",
+        "Auto. The model decides whether to preserve facial features or an object’s shape, colors and details. If the photo shows both a person and an object, choose a role manually."
+    ],
+    characterDrop: ["Добавьте снимки одного человека или предмета. Выберите роль на карточке. Перетащите фото на холст, чтобы задать положение объекта.", "Add views of one person or item. Choose the role on the card. Drop on the canvas to position an object."],
     openSource: ["Выберите файл или перетащите его сюда для редактирования. Маска ограничивает область правки.", "Choose or drop the original here to edit it. Paint a mask to limit the edit."],
     addImage: ["Разместить картинку на холсте. Фон можно убрать в настройках слоя.", "Place a picture on the canvas. Remove its background in the layer inspector."],
     sourceLayers: ["Создать макет из исходника. Для переноса готовых правок сначала выберите «Редактировать результат».", "Start a layout from the source. To include edits, choose Edit result first."],
-    productRole: ["Сохранить форму и цвет предмета. Перетащите карточку на холст, чтобы задать положение.", "Preserve the product’s shape and color. Drag its card onto the canvas to position it."],
-    characterRole: ["Использовать лицо с фото. Одежду, позу и действие опишите в Prompt или в объекте.", "Use the face from a photo. Describe clothing, pose and action in Prompt or in the object."],
+    productRole: [
+        "Предмет. Модель старается сохранить форму, пропорции, цвет, материал и отличительные детали предмета. В промпте можно изменить ракурс, освещение и окружение. Мелкие надписи и логотипы могут отличаться.",
+        "Object. The model aims to preserve the object’s shape, proportions, colors, materials and distinctive details. Use the prompt to change the angle, lighting or setting. Small lettering and logos may vary."
+    ],
+    characterRole: [
+        "Персонаж. Фото задаёт черты лица и узнаваемую внешность. Несколько снимков в одной карточке показывают одного человека с разных ракурсов. Одежду, позу, действие и освещение задайте в промпте или описании слоя.",
+        "Character. The photos guide facial features and identity. Multiple photos on one card show different views of the same person. Describe the outfit, pose, action and lighting in the prompt or layer description."
+    ],
+    wholeRole: [
+        "Всё изображение. Фото становится слоем макета вместе с фоном и композицией. Фон можно убрать в настройках слоя. Этот режим доступен для одной фотографии.",
+        "Entire image. The photo becomes a layout layer with its background and composition. You can remove the background in the layer settings. This option requires a single photo."
+    ],
     objectReference: ["Свяжите слой с карточкой персонажа или предмета.", "Link this layer to a character or product card."],
     copyPrompt: ["Скопировать в буфер обмена промпт последней генерации.", "Copy the prompt for the last generated image to the clipboard."],
     fromGraph: ["Взять изображение со входа ноды в текущем workflow.", "Read the image connected to this node in the workflow."],

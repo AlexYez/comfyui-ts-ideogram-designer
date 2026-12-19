@@ -28,7 +28,7 @@ const featuredByLayout = {
     surreal_scene: ["whale", "portal", "coffee", "ocean_wave", "tower", "moon", "whale", "bold_girl", "whale", "water", "castle"],
 };
 
-export function openObjectLibrary(host, state, layout, variant, selected, lang, choose) {
+export function openObjectLibrary(host, state, layout, variant, selected, lang, choose, actions) {
     const categories = new Set(objectGroups.filter(group => group.layouts.includes(layout)).map(group => group.id));
     const recommended = new Set(objectPresets.filter(item => categories.has(item.category)).map(item => item.id));
     const featured = featuredByLayout[layout]?.[variant];
@@ -49,6 +49,6 @@ export function openObjectLibrary(host, state, layout, variant, selected, lang, 
     const items = [...objectPresets].sort((a, b) => rank.get(a.id) - rank.get(b.id));
     openPresetLibrary(host, {
         state, lang, selected, choose, items, groups, recommended, artwork:objectArtwork, kind:"object",
-        titleKey:"objectLibrary", searchKey:"findObject", emptyKey:"noObjects",
+        actions, titleKey:"objectLibrary", searchKey:"findObject", emptyKey:"noObjects",
     });
 }

@@ -14,3 +14,11 @@ export function button(parent, text, action, active = false) {
     b.onclick = action;
     return b;
 }
+
+// Share track fill between the header, brush and sampling settings.
+export function syncSlider(input) {
+    const min = Number(input.min);
+    const span = Number(input.max) - min;
+    input.classList.add("studio-slider");
+    input.style.setProperty("--fill", (span > 0 ? 100 * (input.valueAsNumber - min) / span : 0) + "%");
+}

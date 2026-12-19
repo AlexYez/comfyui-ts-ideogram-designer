@@ -287,6 +287,18 @@ def reserve_space(layout, rows, width, height):
             across = "left" if x+w/2 < .33 else "right" if x+w/2 > .67 else "center"
             return vertical+" "+across
         zone = "the " + " and ".join(dict.fromkeys(position(*b) for b in boxes))
+    # When lettering is rendered separately, a standalone heading direction
+    # in the scene description can be rendered as an extra line of copy.
+    brief = layout.get("high_level_description") or ""
+    heading = re.compile(
+        r"^(?:(?:large|small|bold|white|black|крупный|мелкий|жирный|белый|чёрный|черный)\s+)*"
+        r"(?:headline|title|заголовок)\s+"
+        r"(?:(?:at |on |in |the |в |по ){0,2}(?:top|bottom|upper|lower|center|left|right|"
+        r"вверху|внизу|слева|справа|центру|сверху|снизу)[ -]*){1,3}[.!?]?$", re.I
+    )
+    layout["high_level_description"] = " ".join(
+        part for part in re.split(r"(?<=[.!?])\s+", brief) if not heading.fullmatch(part.strip())
+    )
     comp["elements"] = rest
     return f"Leave {zone} as clear uninterrupted background. No text, lettering, labels or watermarks."
 
@@ -336,14 +348,15 @@ def composition_guide(blocks, photos, width, height, artwork, include_titles, sa
             path = asset_path(block["asset"])
             source = BytesIO(cutout(path, path.stat().st_mtime_ns, required=True)) if block.get("removeBackground") else path
             with Image.open(source) as src:
-                image = ImageOps.contain(ImageOps.exif_transpose(src).convert("RGBA"), (w, h))
+                fit = ImageOps.fit if block.get("scene_photo") else ImageOps.contain
+                image = fit(ImageOps.exif_transpose(src).convert("RGBA"), (w, h))
             x += (w-image.width)//2
             y += (h-image.height)//2
             rendered = True
         elif binding:
             path = asset_path(photos[binding["slots"][0]-1])
             with Image.open(BytesIO(cutout(path,path.stat().st_mtime_ns))) as src:
-                if binding["product"]:
+                if binding["product"] or photos[binding["slots"][0]-1].get("referenceRole") == "auto":
                     image = ImageOps.contain(src,(w,h))
                     x += (w-image.width)//2
                     y += (h-image.height)//2

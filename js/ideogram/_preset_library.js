@@ -2,7 +2,7 @@ import {localizedName} from "./_ideogram_shared.js";
 import {studioLocale, studioText} from "./_studio_locale.js";
 
 export function openPresetLibrary(host, {
-    state, lang, selected, choose, items, groups, artwork, kind, titleKey, searchKey, emptyKey, recommended, multiple,
+    state, lang, selected, choose, items, groups, artwork, kind, titleKey, searchKey, emptyKey, recommended, multiple, actions = [],
 }) {
     lang = studioLocale(lang);
     const ru = lang === "ru";
@@ -25,6 +25,10 @@ export function openPresetLibrary(host, {
     search.ariaLabel = search.placeholder = tr(searchKey);
     const close = add(header, "button", "library-close", "×");
     close.ariaLabel = tr("close");
+    for (const [label, action] of actions) {
+        const control = add(header, "button", "ts-ui-btn", label);
+        control.onclick = () => { remember(); dialog.close(); action(); };
+    }
     const filters = add(dialog, "nav", "library-filters");
     filters.ariaLabel = tr("categories");
     const compact = kind === "style" ? add(dialog, "select", "library-categories") : null;

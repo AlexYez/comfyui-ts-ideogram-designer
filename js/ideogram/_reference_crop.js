@@ -1,3 +1,5 @@
+import {button} from "./_studio_dom.js";
+
 export function openReferenceCrop({ref, view, upload, tr, parent, save}) {
     const source = ref.cropSource || ref;
     const dialog = document.createElement("dialog");
@@ -16,21 +18,12 @@ export function openReferenceCrop({ref, view, upload, tr, parent, save}) {
     const image = add(area, "img");
     image.draggable = false;
     const outline = add(area, "div");
-    const numbers = add(dialog, "div");
-    numbers.className = "studio-crop-values";
-    const fields = ["X", "Y", "↔ px", "↕ px"].map(name => {
-        const label = add(numbers, "label", name);
-        const input = add(label, "input");
-        input.type = "number";
-        return input;
-    });
     const error = add(dialog, "small");
     error.setAttribute("role", "alert");
     const actions = add(dialog, "footer");
-    const cancel = add(actions, "button", tr("cancelCrop"));
-    const apply = add(actions, "button", tr("saveCrop"));
+    button(actions, tr("cancelCrop"), () => dialog.close());
+    const apply = button(actions, tr("saveCrop"), applyCrop, true);
     apply.disabled = true;
-    cancel.onclick = () => dialog.close();
     dialog.onclose = () => dialog.remove();
     parent.append(dialog);
     dialog.showModal();
@@ -40,7 +33,6 @@ export function openReferenceCrop({ref, view, upload, tr, parent, save}) {
         x = clamp(x, 0, w - 1);
         y = clamp(y, 0, h - 1);
         rect = [x, y, clamp(width, 1, w - x), clamp(height, 1, h - y)];
-        fields.forEach((f, i) => { f.value = rect[i]; });
         Object.assign(outline.style, {left:x/w*100+"%", top:y/h*100+"%", width:rect[2]/w*100+"%", height:rect[3]/h*100+"%"});
     }
     function coords(e) {
@@ -67,8 +59,7 @@ export function openReferenceCrop({ref, view, upload, tr, parent, save}) {
         select(Math.min(anchor[0],x),Math.min(anchor[1],y),Math.abs(anchor[0]-x),Math.abs(anchor[1]-y));
     };
     area.onlostpointercapture = () => { anchor = null; };
-    for (const field of fields) field.onchange = () => select(...fields.map(f => Number(f.value)));
-    apply.onclick = async () => {
+    async function applyCrop() {
         apply.disabled = true;
         try {
             const selection = [...rect];
@@ -81,5 +72,5 @@ export function openReferenceCrop({ref, view, upload, tr, parent, save}) {
             const result = await upload(new File([blob], "crop-" + crypto.randomUUID() + ".png", {type:"image/png"}));
             if (dialog.open) { save({...result, cropSource:source, cropRect:selection}); dialog.close(); }
         } catch (e) { error.textContent = e.message; apply.disabled = false; }
-    };
+    }
 }

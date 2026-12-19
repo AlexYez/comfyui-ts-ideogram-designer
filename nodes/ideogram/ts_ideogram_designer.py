@@ -62,8 +62,15 @@ def prepare_designer_layout(design, settings):
                 if not desc or desc in (template, block.get("template_desc")):
                     block = {**block, "desc": "The supplied advertising artwork."}
             elif not desc:
-                product = bound_ids[block["id"]]["product"]
-                block = {**block, "desc": "The supplied product." if product else "The person from the assigned portrait reference."}
+                group = bound_ids[block["id"]]
+                ref = settings["characterReferences"][group["slots"][0] - 1]
+                if ref.get("referenceRole") == "auto":
+                    description = "The subject from the assigned reference."
+                elif group["product"]:
+                    description = "The supplied product."
+                else:
+                    description = "The person from the assigned portrait reference."
+                block = {**block, "desc": description}
         layout["blocks"].append(block)
     if template and not design.get("separate_scene") and not design.get("background_explicit"):
         background = str(design.get("background") or "").strip()
@@ -159,6 +166,13 @@ class TS_IdeogramDesignerStandalone(IO.ComfyNode):
         design = json.loads(design_json or "{}")
         settings = studio_settings(design, mode)
         workspace = mode
+        if mode == "designer" and design.get("background_image"):
+            # A single shared guide slot holds the photo and all placed layers.
+            photo = {"id":"@backdrop", "type":"obj", "scene_photo":True,
+                     "asset":design["background_image"], "rect":{"x":0,"y":0,"w":1,"h":1},
+                     "desc":"The photographic setting from image 1."}
+            design = {**design, "background":design.get("background") or "Preserve the background from image 1.",
+                      "blocks":[photo, *design.get("blocks", [])]}
         # The unified canvas uses the native prompt pipeline until the user
         # creates a composition. Keep the workflow and result channel stable.
         if (mode == "designer" and settings.get("unified") and not settings.get("action")

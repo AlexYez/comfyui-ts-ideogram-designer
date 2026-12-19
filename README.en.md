@@ -45,12 +45,12 @@ Leave the canvas empty for text generation. Add layers or choose a template to c
 
 | Goal | Where to put the photo |
 | --- | --- |
-| Keep the person’s identity while changing their pose or outfit | **Add reference** → **Character** |
-| Keep an item’s shape and colour | **Add reference** → **Product** |
-| Place the image itself | Drop it onto the canvas or click **Add Image** |
-| Edit a whole photo or a masked region | **Edit Image** |
+| Keep a person’s identity, change their pose or outfit | **Object → Upload photo → Character** |
+| Keep an item’s shape and colour | **Object → Upload photo → Object** |
+| Place the entire photo | Drop it on the canvas and choose **Entire image** |
+| Edit a whole photo or a masked region | **Photo** |
 
-Choose the role on the card. Changing the role updates prompt tags automatically. Add alternate views using the **+** inside a card. Drag the card onto the canvas to position it or into Prompt to reference it. Try “@Character 1 holds @Product 2 by the handle.”
+Drop a photo on the canvas to create an object, on an object to add a view, or on **Background** to set the scene. **Auto** detects what to preserve. To add an unplaced reference, use **+** below Prompt. Drag cards into Prompt to insert tags such as “@Reference 1 holds @Reference 2 by the handle.”
 
 In Designer, **Prompt Enhance** translates descriptions and refines object details in one request to `canvas_clip`. The layout supplies exact lettering, positions and dimensions. Generate and Edit use `magic_clip`.
 
@@ -62,7 +62,7 @@ Choose up to three cards and click **Apply**. The first style is primary and the
 
 - **Generate** applies the style to the scene and includes it in Prompt Enhance when enabled.
 - **Designer** overrides the template look while retaining its palette, text and layer positions. Clear the style to restore the template look.
-- **Edit** applies the style to the image or masked region. Leave the prompt empty for a style change alone. For global lighting and color changes, try turning Snapback off.
+- **Edit** applies the style to the image or masked region. Leave the prompt empty for a style change alone.
 
 ### Generation quality
 
@@ -89,7 +89,9 @@ Prompt Enhance uses the sampling seed. Switching between Fast and Standard alone
 
 ## Designer and templates
 
-Open **Templates** on the right. The library has 207 layouts in 20 sections. Each section starts with its selectable cover. Search in English or Russian. Video covers open at 16:9 and other built-in templates at 1:1.
+Open **Templates** on the right. The library has 208 layouts in 20 sections. Each section starts with its selectable cover. Search in English or Russian. Video covers open at 16:9 and other built-in templates at 1:1.
+
+In **Video covers**, choose **Evolution of Editing**. Open the template first, then drop a portrait on **Presenter** and a transparent PNG on **Logo** at the top left. The template clears current references and includes no personal files. At 2048 × 1152, the model renders lettering and the logo in a single pass. Check small details before publishing.
 
 In **Advertising mockups**, choose a billboard, bus shelter, subway car, shop window or smartphone. Add a poster or product photo below Prompt. The first reference replaces the sample. To use a different reference, select it in the artwork block. The model redraws the image, so check fine print, logos and packaging details before publishing.
 
@@ -102,9 +104,9 @@ Click the aspect ratio in the right inspector and choose a format or **Custom**.
 - Select a card to load its composition, text and style. In **Layout**, add, move or remove text and object layers. Changing the aspect ratio keeps the composition on the canvas.
 - Select an **Object** layer and open **Object library** in the inspector. Browse 197 objects with transparent previews in 22 categories or select **For this template** to narrow the results. Search in English or Russian. Choosing a card replaces the layer description and preserves its position and size. Edit the description to fit your scene. For a specific person, assign their reference photos to the layer.
 - Select a text layer and click **Lettering library** beneath its text to browse 122 Cyrillic specimens in ten categories. **With backplates** contains eight lettering and color combinations for titles over photos and video thumbnails. Selecting a card applies both the ink and the plate color. You can edit either in the inspector. Choosing a card applies its letterform description to that layer and shows the specimen below the lettering button. Select **Custom** to edit the description, weight, case, outline and backplate. Choosing a preset hides the manual controls. Below the lettering control, choose one of 12 text colors, open the color picker, or enter a hex value.
-- Add one character card per person below the prompt. Select several photos of that person when creating the card or add more with its **+** button. You can drop photos from Artius Browser and crop each independently. The limit is five photos across all cards, for example three for one person and two for another.
-- Click a card number or drag any of its photos into the prompt to insert one tag, such as **@Character 2**, for all photos of that person. Drag the tag within the prompt to move it.
-- **Image.** Drop a file from your computer or Artius Browser directly onto the canvas. Optionally enable **Remove background** in that layer’s inspector. The source file stays intact. The description can be left blank. Ideogram uses the layer as visual guidance and may redraw details.
+- Add one character card per person below the prompt. Add more views with its **+** button. You can drop photos from Artius Browser and crop each independently. The limit is five photos across all cards, for example three for one person and two for another.
+- Click a card number or drag any of its photos into the prompt to insert one tag, such as **@Reference 2**, for all photos of that person. Drag the tag within the prompt to move it.
+- **Image.** Drop a file from your computer or Artius Browser directly onto the canvas. Choose **Entire image** and optionally enable **Remove background** in that layer’s inspector. The source file stays intact. The description can be left blank. Ideogram uses the layer as visual guidance and may redraw details.
 - **Character.** Add a portrait below Prompt and drag the character card onto the canvas. Dragging it again moves the same object. The portrait supplies identity while the object description sets clothing, pose and action.
 - All placed images share one of the model’s five slots, leaving four for character photos. Without image layers, all five slots are available.
 - To place someone in a specific area, select an **Object** layer and use the thumbnail picker to assign a character. Their first photo appears inside the object. Unassigned characters are arranged from left to right. Describe outfit and pose in the object, and the scene, background and lighting in the shared prompt. With five portraits, all slots are used and the sampler omits the optional image guide built from canvas layers.
@@ -129,13 +131,13 @@ The 11 bundled Cyrillic font families come from Google Fonts. Each family includ
 
 ## Edit with a mask
 
-Click **Edit Image** or drop a file on that button. For a generated image, click **Edit result**. Describe the change in Prompt. Paint over the entire object including its edges and protruding parts. An empty mask edits the whole image. **Remove source** returns to the previous layout. **Source to layout** starts a new layout with the photo as a layer.
+Click **Photo** or drop a file on that button. For a generated image, click **Edit result**. Describe the change in Prompt. Paint over the entire object including its edges and protruding parts. An empty mask edits the whole image. **Remove source** returns to the previous layout. **Source to layout** starts a new layout with the photo as a layer.
 
 ![Edit tab showing a mask over the mug](docs/images/en/edit.webp)
 
-**Snapback** below Prompt Enhance is on by default. After generation, it restores areas that changed very little and blends transitions. Leave it on for local edits. Turn it off to preserve subtle color or lighting changes across the whole image.
+**Snapback** automatically restores areas that changed very little. Full-frame edits can still redraw details. Use a mask when the remaining pixels must stay identical.
 
-For masked edits, the model receives a crop with extra context. The generation resolution slider sets the working size of that crop. The node composites the edit back into the full-resolution original and feathers the edge inward. Pixels outside the mask stay unchanged with either Snapback setting. In **Result**, drag the white divider to compare the original on the left with the edit on the right.
+For masked edits, the model receives a crop with extra context. The generation resolution slider sets the working size of that crop. The node composites the edit back into the full-resolution original and feathers the edge inward. Pixels outside the mask stay unchanged. In **Result**, drag the white divider to compare the original on the left with the edit on the right.
 
 ## Resolution, queue and output
 

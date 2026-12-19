@@ -34,7 +34,17 @@ def style_prompt(settings):
     presets = image_styles()
     if any(not isinstance(key, str) or key not in presets for key in keys):
         raise ValueError("Unknown image style. Select a style from the gallery or clear the selection.")
-    prompts = [presets[key]["prompt"] for key in dict.fromkeys(keys)]
+    edits = settings.get("stylePrompts")
+    if not isinstance(edits, dict):
+        edits = {}
+    prompts = []
+    for key in dict.fromkeys(keys):
+        override = edits.get(key)
+        prompt = override.strip() if isinstance(override, str) else presets[key]["prompt"]
+        if prompt:
+            prompts.append(prompt)
+    if not prompts:
+        return ""
     if len(prompts) == 1:
         return prompts[0]
     return ("Blend these visual styles in one coherent image, preserving the requested subject and text. "

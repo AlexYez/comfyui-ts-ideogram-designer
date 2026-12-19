@@ -2,7 +2,7 @@ import {button, element} from "./_studio_dom.js";
 
 export function renderEditCanvas(stage, {
     ref, saved, oldCanvas, slider, showResult, sampling, initialFrame,
-    tr, view, prefs, accent, acceptsImageDrop, chooseSource, onStroke,
+    tr, view, prefs, accent, acceptsImageDrop, chooseSource, onStroke, setMasked,
 }) {
     stage.dataset.dropAction = "edit-source";
     stage.ondragover = e => {
@@ -32,11 +32,15 @@ export function renderEditCanvas(stage, {
     const ctx = surface.getContext("2d");
     const mask = document.createElement("canvas");
     const ink = mask.getContext("2d");
-    // Only scan after erasing, once at submission. Limit memory on large photos.
+    // Only inspect the painted bounds, in strips, after erasing. A click
+    // with the smallest brush still selects one full source pixel.
+    let bounds = null;
     surface.hasMaskInk = () => {
         if (showResult || !picture.naturalWidth) return undefined;
-        for (let y = 0; y < mask.height; y += 64) {
-            const rgba = ink.getImageData(0, y, mask.width, Math.min(64, mask.height-y)).data;
+        if (!bounds) return false;
+        const [left, top, right, bottom] = bounds;
+        for (let y = top; y < bottom; y += 64) {
+            const rgba = ink.getImageData(left, y, right-left, Math.min(64, bottom-y)).data;
             for (let a = 3; a < rgba.length; a += 4) if (rgba[a] >= 128) return true;
         }
         return false;
@@ -74,20 +78,27 @@ export function renderEditCanvas(stage, {
     function paint() {
         if (surface._studioPicture !== picture || !picture.naturalWidth || !surface.width)
             return;
+        ctx.clearRect(0, 0, surface.width, surface.height);
         ctx.drawImage(picture, 0, 0, surface.width, surface.height);
         if (showResult) {
             if (comparison?.naturalWidth) {
                 ctx.save();
                 ctx.beginPath();
-                ctx.rect(0, 0, surface.width * split, surface.height);
+                ctx.rect(0, 0, Math.round(surface.width * split), surface.height);
                 ctx.clip();
+                ctx.clearRect(0, 0, surface.width, surface.height);
                 ctx.drawImage(comparison, 0, 0, surface.width, surface.height);
                 ctx.restore();
             }
             return;
         }
         ink.clearRect(0, 0, mask.width, mask.height);
-        for (const stroke of prefs().strokes || []) drawStroke(stroke);
+        bounds = null;
+        const strokes = prefs().strokes || [];
+        for (const stroke of strokes) drawStroke(stroke);
+        const hasInk = strokes.at(-1)?.tool === "erase" ? surface.hasMaskInk() : !!bounds;
+        if (!hasInk && strokes.length) resetInk();
+        setMasked(hasInk);
         ctx.globalAlpha = .55;
         ctx.drawImage(mask, 0, 0);
         ctx.globalAlpha = 1;
@@ -125,9 +136,9 @@ export function renderEditCanvas(stage, {
     }
     if (showResult && ref) {
         comparison = new Image();
-        comparison.src = view(ref);
         split = .5;
         comparison.onload = paint;
+        comparison.src = view(ref);
         const frameBox = element(stage, "div", null, "studio-compare");
         frameBox.style.setProperty("--paper-ratio", surface.width / surface.height);
         frameBox.append(surface);
@@ -137,6 +148,7 @@ export function renderEditCanvas(stage, {
         grip.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4m8-8 4 4-4 4"/></svg>';
         const range = element(frameBox, "input");
         range.type = "range";
+        range.step = "any";
         range.value = 50;
         range.ariaLabel = tr("compare");
         function updateSplit() {
@@ -156,7 +168,7 @@ export function renderEditCanvas(stage, {
         };
         handle.onpointermove = event => {
             if (!drag || !handle.hasPointerCapture(event.pointerId)) return;
-            range.valueAsNumber = drag.start + (event.clientX - drag.x) * 100 / frameBox.clientWidth;
+            range.valueAsNumber = drag.start + (event.clientX - drag.x) * 100 / frameBox.getBoundingClientRect().width;
             updateSplit();
         };
         handle.onlostpointercapture = () => {
@@ -172,6 +184,11 @@ export function renderEditCanvas(stage, {
         return [Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y))];
     };
     // The mask is the backing store. Rebuild only on load or cancellation.
+    function resetInk() {
+        bounds = null;
+        ink.clearRect(0, 0, mask.width, mask.height);
+        onStroke(null, false);
+    }
     function drawStroke(stroke) {
         const points = stroke.points;
         if (!points.length) return;
@@ -179,8 +196,26 @@ export function renderEditCanvas(stage, {
         ink.strokeStyle = ink.fillStyle = accent();
         ink.lineWidth = stroke.size;
         ink.lineJoin = ink.lineCap = "round";
+        if (stroke.tool !== "erase") {
+            bounds ??= [mask.width,mask.height,0,0];
+            const pad = Math.ceil(stroke.size / 2) + 2;
+            for (const [x,y] of points) {
+                const px = Math.round(x * mask.width), py = Math.round(y * mask.height);
+                bounds[0] = Math.max(0, Math.min(bounds[0],px-pad));
+                bounds[1] = Math.max(0, Math.min(bounds[1],py-pad));
+                bounds[2] = Math.min(mask.width, Math.max(bounds[2],px+pad));
+                bounds[3] = Math.min(mask.height, Math.max(bounds[3],py+pad));
+            }
+        }
         ink.beginPath();
-        if (points.length === 1) {
+        if (stroke.size === 1) {
+            for (const [x,y] of points) {
+                const px = Math.round(x * (mask.width-1)), py = Math.round(y * (mask.height-1));
+                ink.fillRect(px,py,1,1);
+                ink.lineTo(px+.5,py+.5);
+            }
+            if (points.length > 1) ink.stroke();
+        } else if (points.length === 1) {
             const [x,y] = points[0];
             ink.arc(x * mask.width, y * mask.height, stroke.size / 2, 0, Math.PI * 2);
             ink.fill();
@@ -231,6 +266,7 @@ export function renderEditCanvas(stage, {
         positionCursor(event);
         active = {tool:prefs().maskTool || "paint", size:Number(slider.value), points:[point(event)]};
         appendInk();
+        if (active.tool !== "erase") setMasked(true);
     };
     surface.onpointermove = event => {
         positionCursor(event);
@@ -242,7 +278,10 @@ export function renderEditCanvas(stage, {
     surface.onpointerup = event => {
         if (!active || !event.isPrimary) return;
         extendStroke(event);
-        onStroke(active);
+        const hasInk = active.tool !== "erase" || surface.hasMaskInk();
+        if (hasInk) onStroke(active, true);
+        else resetInk();
+        setMasked(hasInk);
         active = null;
     };
     surface.onpointercancel = () => {

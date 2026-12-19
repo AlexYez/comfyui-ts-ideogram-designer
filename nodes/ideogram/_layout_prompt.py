@@ -72,7 +72,7 @@ _COLORS = re.compile(r"\b(?:black|white|red|orange|yellow|green|blue|pink|purple
 LAYOUT_SYSTEM = """You are an art director. Return only a single JSON object with the same keys as the input and short English string values.
 For translate_ keys translate into polished natural English. Correct obvious typos. Retain all requirements, negatives, quantities, names and colors. Copy each __KEEP0__ style placeholder exactly. Describe rim light along the silhouette, never as hair dye.
 For each detail_ key, write a NEW short art direction sentence describing that object's texture, form or pose. Use its matching translate_ entry for context. Start with a verb. Do not repeat or translate the input for detail_ keys. Example: for a ceramic vase return 'Shows a soft glaze with delicate surface reflections.' Never add colors, people, clothing, scenery, lettering, positions or numbers.
-For portrait_ keys identify the corresponding input image in two to six English words using hair or facial features only. No clothing or lighting. Never mix subjects."""
+For each portrait_ key classify the corresponding image independently. For a human or humanoid main subject, including fantasy characters, return "person: " followed by a short English noun phrase such as "man with short brown hair". No clothing or lighting. For an item or any other image return exactly "product"."""
 
 
 # Validate facts independently of the rewriter. On a lost constraint keep
@@ -198,6 +198,11 @@ def refine_layout(layout, generate, mockup=False, portraits=()):
     labels = {}
     for number in portraits:
         label = values.get(f"portrait_{number}", "").lower().strip(". ")
-        if re.fullmatch(r"[a-z-]+(?: [a-z-]+){0,5}", label):
-            labels[number] = label
+        if re.match(r"^(product|item|object)\b", label):
+            labels[number] = "product"
+        elif label.startswith("person:") or re.search(
+            r"\b(man|woman|person|male|female|boy|girl|human|humanoid|elf|character)\b", label
+        ):
+            phrase = re.sub(r"^(?:person:\s*)?(?:the |an? )?", "", label)
+            labels[number] = phrase if re.fullmatch(r"[a-z-]+(?: [a-z-]+){0,7}", phrase) else "person"
     return labels

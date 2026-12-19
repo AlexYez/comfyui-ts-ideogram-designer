@@ -7,7 +7,7 @@ const featured = ["neo-noir", "art-nouveau", "knitted-toy", "watercolor", "pop-a
     "torn-zine", "cyanotype-print", "roman-mosaic", "synthwave", "papercut"];
 
 // One style keeps the original workflow format. A blend is an ordered list.
-export function styleControl(parent, {root, items, legacyItems = [], state, lang, selected, update}) {
+export function styleControl(parent, {root, items, legacyItems = [], state, lang, selected, update, promptHost, overrides, edit}) {
     if (!items?.length) return;
     const byId = new Map(items.map(item => [item.id, item]));
     const lookup = id => byId.get(id) ?? legacyItems.find(item => item.id === id);
@@ -23,6 +23,26 @@ export function styleControl(parent, {root, items, legacyItems = [], state, lang
     };
     const tr = key => studioText(lang, key);
     const row = element(parent, "div", null, "studio-image-style");
+    const fields = element(promptHost.parentElement, "div", null, "studio-style-prompts");
+    promptHost.after(fields);
+    function showPrompts(ids) {
+        fields.replaceChildren();
+        fields.hidden = !ids.length;
+        for (const id of ids) {
+            const item = lookup(id);
+            const label = element(fields, "label", localizedName(item, lang), "ts-ideoe-row");
+            const field = element(label, "textarea", null, "ts-ideoe-prompt");
+            field.rows = 2;
+            field.dataset.inspectorKey = "style-" + id;
+            field.value = overrides()[id] ?? item.prompt;
+            field.oninput = () => {
+                const next = {...overrides()};
+                if (field.value === item.prompt) delete next[id];
+                else next[id] = field.value;
+                edit(next);
+            };
+        }
+    }
     const pick = button(row, "", () => {
         const groups = new Map([["all", ["all", tr("allStyles"), tr("allStyles")]]]);
         for (const item of items)
@@ -41,13 +61,16 @@ export function styleControl(parent, {root, items, legacyItems = [], state, lang
     clear.ariaLabel = tr("clearStyle");
     clear.dataset.help = "clearStyle";
     function set(id) {
-        if (selected() !== id) update(id);
+        const ids = Array.isArray(id) ? id : [id];
+        const kept = Object.entries(overrides()).filter(([key]) => ids.includes(key));
+        update(id, Object.fromEntries(kept));
         for (const el of root.querySelectorAll(".studio-image-style"))
             el.dispatchEvent(new Event("stylechange"));
         pick.focus({preventScroll:true});
     }
     function sync() {
         const ids = selection();
+        showPrompts(ids);
         pick.replaceChildren();
         clear.hidden = !ids.length;
         if (ids.length) {

@@ -19,7 +19,7 @@ export function attachPromptTags(field, label, referenceCount, firstReference = 
         render(value);
         if (focused && position) field.setSelectionRange(...position);
     };
-    const referenceMatches = value => [...value.matchAll(/\bimage ([1-5])\b|@(?:Character|Персонаж|Product|Предмет) (\d+)\b/giu)]
+    const referenceMatches = value => [...value.matchAll(/\bimage ([1-5])\b|@(?:Reference|Референс|Character|Персонаж|Product|Предмет) (\d+)\b/giu)]
         .filter(match => match[1] ? hasReference(Number(match[1])) : characterNumbers.has(Number(match[2])));
 
     function render(value) {
